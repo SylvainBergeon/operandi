@@ -34,6 +34,9 @@ pub struct FileIoPreferences {
     /// HS-15: OBJ imports that don't ask (scripts, the dialog suppressed)
     /// make Static Mesh items. Off; files saved before it had no entry.
     pub obj_static_mesh: bool,
+    /// #540: an OBJ's `vn` normals become the Vertex Normal map. On; files
+    /// saved before it had no entry.
+    pub obj_import_normals: bool,
     /// OI-11: interactive OBJ imports skip the Import OBJ dialog and use
     /// these preferences. Off; files saved before it had no entry.
     pub obj_suppress_dialog: bool,
@@ -69,6 +72,7 @@ impl Default for FileIoPreferences {
             obj_import_units: o.obj_import_units,
             obj_groups_as_meshes: o.obj_groups_as_meshes,
             obj_static_mesh: o.obj_static_mesh,
+            obj_import_normals: o.obj_import_normals,
             obj_suppress_dialog: false,
             obj_export_units: o.obj_export_units,
             obj_save_groups: o.obj_save_groups,
@@ -95,6 +99,7 @@ impl FileIoPreferences {
             obj_import_units: self.obj_import_units,
             obj_groups_as_meshes: self.obj_groups_as_meshes,
             obj_static_mesh: self.obj_static_mesh,
+            obj_import_normals: self.obj_import_normals,
             obj_export_units: self.obj_export_units,
             obj_save_groups: self.obj_save_groups,
             obj_save_mtl: self.obj_save_mtl,
@@ -202,6 +207,14 @@ fn obj_section(
             &mut f.obj_groups_as_meshes,
             d.obj_groups_as_meshes,
             "Each OBJ group becomes its own mesh item",
+        );
+        rows::check_d(
+            ui,
+            "Import Normals",
+            &mut f.obj_import_normals,
+            d.obj_import_normals,
+            "The file's normals become each mesh's Vertex Normal map, so it shades as \
+             exported. Off, shading works them out from the shape",
         );
         rows::check_d(
             ui,

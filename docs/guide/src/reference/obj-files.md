@@ -12,15 +12,16 @@ With **File > Import…** (and a file dropped on the window) the file's items ar
 | **Ignore Ambient Color** | Not available yet: it needs .mtl material reading, which Operandi doesn't do yet. The row stays greyed. | Off |
 | **Import as Static Mesh** | On: the file comes in as [static meshes](static-meshes.md), which you can place but not edit, plus one empty mesh. Use it for very dense models. **Import Groups as Separate Meshes** is then ignored. | Off |
 | **Import Groups as Separate Meshes** | On: every `o` object and every `g` group in the file becomes its own mesh item, named after it. Off: one mesh item per `o` object, and `g` groups stay inside it. A file with no `o` objects comes in as one mesh. | Off |
+| **Import Normals** | On: the file's normals (`vn`) become each mesh's **Vertex Normal** map, so it shades as it was exported. Off: normals are worked out from the shape. | On |
 | **Import Units** | The unit the file's numbers are in: **Meters**, **Centimeters**, **Millimeters** or **Inches**. Points are scaled to meters as they're read; the items stay at the origin. | Meters |
 
 The options come back as you last set them with **OK**. They don't change your preferences, and your preferences don't change them.
 
 ## Importing without the question
 
-Turn on **Suppress Import Options Dialog** under **Wavefront OBJ** in the **File I/O** preferences to skip the question. Imports then use the preferences' **Import as Static Mesh**, **Import Groups as Separate Meshes** and **Import Units**.
+Turn on **Suppress Import Options Dialog** under **Wavefront OBJ** in the **File I/O** preferences to skip the question. Imports then use the preferences' **Import as Static Mesh**, **Import Groups as Separate Meshes**, **Import Normals** and **Import Units**.
 
-Scripts and the test bridge never ask either. `operandi.obj.import filename:<file.obj> units:cm groups:true static:false` imports with the options you give, and the preferences' for the ones you leave out; add `into:current` to add the file to the open scene instead of opening it as a new one.
+Scripts and the test bridge never ask either. `operandi.obj.import filename:<file.obj> units:cm groups:true static:false normals:true` imports with the options you give, and the preferences' for the ones you leave out; add `into:current` to add the file to the open scene instead of opening it as a new one.
 
 ## What comes in
 
@@ -28,8 +29,9 @@ Scripts and the test bridge never ask either. `operandi.obj.import filename:<fil
 - Each item gets only the points its polygons use.
 - `usemtl` names become the polygons' materials, and a material carries on across a new object or group.
 - Texture coordinates (`vt`) become the **Texture** UV map, and `s` smoothing groups become smooth shading.
+- Normals (`vn`) become the **Vertex Normal** map, which the views and renders shade with (with **Import Normals** on). A polygon whose corners don't all have a normal is shaded from its shape.
 
-Lines and points (`l`, `p`) are left out, and the import report says how many. Normals are worked out from the shape rather than read.
+Lines and points (`l`, `p`) are left out, and the import report says how many.
 
 ## Tips
 

@@ -459,21 +459,24 @@ pub fn import_watched(path: &Path, usd: &UsdImportOptions, steps: Steps) -> Resu
         meshes
     };
     let meshes = match ext.as_str() {
-        "obj" => scaled(
-            obj_read::read_watched(
-                &bytes,
-                &stem,
-                match options.obj_static_mesh {
-                    // HS-15: the groups option is ignored.
-                    true => obj_read::ObjItems::Static,
-                    false => obj_read::ObjItems::Meshes {
-                        groups: options.obj_groups_as_meshes,
+        "obj" => obj_normals(
+            scaled(
+                obj_read::read_watched(
+                    &bytes,
+                    &stem,
+                    match options.obj_static_mesh {
+                        // HS-15: the groups option is ignored.
+                        true => obj_read::ObjItems::Static,
+                        false => obj_read::ObjItems::Meshes {
+                            groups: options.obj_groups_as_meshes,
+                        },
                     },
-                },
-                &mut notes,
-                steps,
-            )?,
-            options.obj_import_units,
+                    &mut notes,
+                    steps,
+                )?,
+                options.obj_import_units,
+            ),
+            &options,
         ),
         "stl" => scaled(
             stl::read(&bytes, &stem, &mut notes)?,
@@ -634,6 +637,9 @@ pub struct IoOptions {
     /// Import as Static Mesh (HS-15): static items instead of editable
     /// meshes; the groups option is then ignored.
     pub obj_static_mesh: bool,
+    /// Import Normals (#540): the file's `vn` normals become each mesh's
+    /// Vertex Normal map; off, shading works them out from the shape.
+    pub obj_import_normals: bool,
     pub obj_export_units: FileUnit,
     /// Write `g` instead of `o` per mesh.
     pub obj_save_groups: bool,
@@ -693,6 +699,7 @@ impl Default for IoOptions {
             obj_import_units: FileUnit::Meters,
             obj_groups_as_meshes: false,
             obj_static_mesh: false,
+            obj_import_normals: true,
             obj_export_units: FileUnit::Meters,
             obj_save_groups: false,
             obj_save_mtl: true,
@@ -1028,6 +1035,11 @@ pub(crate) struct RawMesh {
     pub name: String,
     pub points: Vec<DVec3>,
     pub faces: Vec<RawFace>,
+    /// One per polygon, beside `faces`, when the file gave normals (OBJ
+    /// `vn`, #540): the polygon's normal per corner when every corner
+    /// names one. Empty when the file has none. They become the mesh's
+    /// Vertex Normal map.
+    pub face_normals: Vec<Option<Vec<DVec3>>>,
     /// Material settings the file carried, by tag name (glTF).
     pub materials: BTreeMap<String, crate::Material>,
     /// Becomes a Static Mesh item (static_mesh.rs; OBJ's Import as Static
@@ -1098,21 +1110,22 @@ fn build_mesh(raw: RawMesh, notes: &mut Vec<String>) -> Result<Option<Mesh>> {
     if raw.points.iter().any(|p| !p.is_finite()) {
         return Err(format!("{}: non-finite point coordinates", raw.name));
     }
-    let cleaned = clean_faces(raw.faces, raw.points.len())
+    let cleaned = clean_faces(raw.faces, raw.face_normals, raw.points.len())
         .ok_or_else(|| format!("{}: polygon refers to a missing point", raw.name))?;
     let skipped = cleaned.iter().filter(|f| f.is_none()).count();
     // Split on every core when every polygon is kept (one at a time this
     // was the longest stretch of importing a 48M-polygon scan). Only a
     // list rayon can index goes straight into its place: leaving out the
     // skipped ones on every core kept the polygons twice over (45 GB).
-    let (mut faces, uvs): (Vec<Face>, Vec<Vec<Option<DVec2>>>) = if skipped == 0 {
+    let kept: Vec<CleanFace> = if skipped == 0 {
         cleaned
             .into_par_iter()
             .map(|f| f.expect("no polygon was skipped"))
-            .unzip()
+            .collect()
     } else {
-        cleaned.into_iter().flatten().unzip()
+        cleaned.into_iter().flatten().collect()
     };
+    let (mut faces, uvs, normals) = split_clean_faces(kept);
     if skipped > 0 {
         notes.push(format!(
             "{}: skipped {skipped} point/line element(s) with fewer than 3 corners",
@@ -1149,46 +1162,107 @@ fn build_mesh(raw: RawMesh, notes: &mut Vec<String>) -> Result<Option<Mesh>> {
     if uvs.iter().flatten().any(Option::is_some) {
         mesh.uv_maps.insert(UV_MAP.into(), uvs);
     }
+    if normals.iter().flatten().any(Option::is_some) {
+        let name = crate::vertex_normals::DEFAULT_MAP.to_owned();
+        mesh.attributes.normal_map_order = vec![name.clone()];
+        mesh.attributes.corner_normals.insert(name, normals);
+    }
     finish_mesh(&mut mesh, &raw.name, notes)?;
     Ok(Some(mesh))
+}
+
+/// The kept polygons' faces, per-corner UVs and per-corner normals as
+/// three lists (on every core: a scan has tens of millions of polygons).
+#[allow(clippy::type_complexity)]
+fn split_clean_faces(
+    kept: Vec<CleanFace>,
+) -> (Vec<Face>, Vec<Vec<Option<DVec2>>>, Vec<Vec<Option<DVec3>>>) {
+    let (faces, rest): (Vec<Face>, Vec<_>) = kept
+        .into_par_iter()
+        .map(|c| (c.face, (c.uvs, c.normals)))
+        .unzip();
+    let (uvs, normals) = rest.into_par_iter().unzip();
+    (faces, uvs, normals)
+}
+
+/// #540: OBJ normals follow Import Normals (dropped when it's off) and
+/// turn with the points to the scene's up axis (units don't stretch a
+/// direction).
+fn obj_normals(mut meshes: Vec<RawMesh>, options: &IoOptions) -> Vec<RawMesh> {
+    let turn = options.file_to_scene();
+    let keep = options.obj_import_normals;
+    for m in &mut meshes {
+        if !keep {
+            m.face_normals = Vec::new();
+            continue;
+        }
+        m.face_normals.par_iter_mut().flatten().for_each(|normals| {
+            for n in normals {
+                *n = turn * *n;
+            }
+        });
+    }
+    meshes
 }
 
 /// Polygons with more corners than this are skipped on import.
 const MOST_CORNERS: usize = 4096;
 
-/// A polygon `clean_faces` keeps, with its UV per corner (an empty list
-/// when no polygon of the file has UVs).
-type CleanFace = (Face, Vec<Option<DVec2>>);
+/// A polygon `clean_faces` keeps, with its UV and its normal per corner
+/// (an empty list when no polygon of the file has any).
+struct CleanFace {
+    face: Face,
+    uvs: Vec<Option<DVec2>>,
+    normals: Vec<Option<DVec3>>,
+}
 
 /// `build_mesh`'s polygons, cleaned on every core, in order: repeated
 /// corners collapsed (including last-to-first), with their UVs per corner
 /// where the file gave every corner a finite one; `None` for a polygon
 /// skipped for having fewer than three distinct corners (or more than
 /// `MOST_CORNERS`). `None` overall when a polygon names a point past
-/// `points`.
-fn clean_faces(faces: Vec<RawFace>, points: usize) -> Option<Vec<Option<CleanFace>>> {
+/// `points`. `normals` is empty or one per polygon (`RawMesh::face_normals`).
+fn clean_faces(
+    faces: Vec<RawFace>,
+    mut normals: Vec<Option<Vec<DVec3>>>,
+    points: usize,
+) -> Option<Vec<Option<CleanFace>>> {
     if faces
         .par_iter()
         .any(|f| f.vertices.iter().any(|&v| v as usize >= points))
     {
         return None;
     }
-    // No UVs anywhere (most scans): no per-corner UV lists at all.
-    let any_uv = faces.par_iter().any(|f| f.uv.is_some());
+    // No UVs (normals) anywhere, as in most scans: no per-corner lists.
+    let any = Present {
+        uv: faces.par_iter().any(|f| f.uv.is_some()),
+        normals: normals.par_iter().any(Option::is_some),
+    };
+    normals.resize(faces.len(), None);
     Some(
         faces
             .into_par_iter()
-            .map(|f| clean_face(f, any_uv))
+            .zip(normals)
+            .map(|(f, n)| clean_face(f, n, any))
             .collect(),
     )
 }
 
-fn clean_face(f: RawFace, any_uv: bool) -> Option<CleanFace> {
-    let mut corners: Vec<(u32, Option<DVec2>)> = Vec::with_capacity(f.vertices.len());
+/// Whether any polygon of a mesh has UVs, and normals.
+#[derive(Clone, Copy)]
+struct Present {
+    uv: bool,
+    normals: bool,
+}
+
+fn clean_face(f: RawFace, normals: Option<Vec<DVec3>>, any: Present) -> Option<CleanFace> {
+    type Corner = (u32, Option<DVec2>, Option<DVec3>);
+    let mut corners: Vec<Corner> = Vec::with_capacity(f.vertices.len());
     for (i, &v) in f.vertices.iter().enumerate() {
         let uv = f.uv.as_ref().and_then(|u| u.get(i).copied());
+        let normal = normals.as_ref().and_then(|n| n.get(i).copied());
         if corners.last().is_none_or(|c| c.0 != v) {
-            corners.push((v, uv));
+            corners.push((v, uv, normal));
         }
     }
     while corners.len() > 1 && corners.first().map(|c| c.0) == corners.last().map(|c| c.0) {
@@ -1199,8 +1273,18 @@ fn clean_face(f: RawFace, any_uv: bool) -> Option<CleanFace> {
         return None;
     }
     let has_uv = f.uv.is_some() && corners.iter().all(|c| c.1.is_some_and(|u| u.is_finite()));
-    let uvs = if any_uv {
+    let uvs = if any.uv {
         corners.iter().map(|c| c.1.filter(|_| has_uv)).collect()
+    } else {
+        Vec::new()
+    };
+    // A zero or non-finite normal says nothing: the corner is left to
+    // shading (`vertex_normals::custom_corner_normal` skips it too).
+    let normals = if any.normals {
+        corners
+            .iter()
+            .map(|c| c.2.and_then(|n| n.try_normalize()))
+            .collect()
     } else {
         Vec::new()
     };
@@ -1212,7 +1296,7 @@ fn clean_face(f: RawFace, any_uv: bool) -> Option<CleanFace> {
         part: None,
         material_label: None,
     };
-    Some((face, uvs))
+    Some(CleanFace { face, uvs, normals })
 }
 
 /// Has the list at least three different values?
