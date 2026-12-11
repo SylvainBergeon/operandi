@@ -14,6 +14,8 @@
 mod diffuse_tests;
 
 mod diffuse;
+mod face_looks;
+pub(crate) use face_looks::FaceLooks;
 
 use crate::camera::{Camera, View};
 use crate::theme::viewport as palette;
