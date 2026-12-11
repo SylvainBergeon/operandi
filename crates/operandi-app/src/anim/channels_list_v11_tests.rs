@@ -48,25 +48,80 @@ fn index_of(a: &Operandi, want: &RowFor) -> u32 {
 }
 
 #[test]
-fn add_transform_rows_are_greyed_and_change_nothing() {
+fn add_rows_put_a_new_entry_on_top_of_the_stack() {
     let (mut a, ctx, id) = app();
     let steps = a.editor.history.undo.len();
-    let at = index_of(&a, &RowFor::AddTransform(id, "rot"));
+    let at = index_of(&a, &RowFor::AddTransform(id, "pos"));
     let lines = a.channels_list_event(TreeEvent::Click {
         key: at,
         how: crate::tree_list::ClickHow::Only,
     });
-    assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(a.status, rows_of::ADD_TRANSFORM_LATER, "CHL-147");
-    assert_eq!(a.editor.history.undo.len(), steps);
-    // The option hides them (CHL-205).
+    assert_eq!(
+        lines,
+        [format!(
+            "operandi.transform.addEntry item:{id} kind:position row:0"
+        )],
+        "CHL-147"
+    );
+    a.channels_list_run(lines);
+    assert_eq!(a.editor.history.undo.len(), steps + 1, "{}", a.status);
+    frame(&mut a, &ctx);
+    let rows = &a.channels_list.rows;
+    let entry = rows
+        .iter()
+        .position(|r| matches!(r, RowFor::StackEntry(i, _) if *i == id))
+        .expect("the new entry's node");
+    let own = index_of(&a, &RowFor::Transform(id, "pos")) as usize;
+    assert!(
+        entry < own,
+        "listed above the item's own Position (CHL-147)"
+    );
+    let RowFor::StackEntry(_, eid) = rows[entry] else {
+        unreachable!()
+    };
+    let x = RowFor::Channel(vec![ChannelKey::new(id, &format!("xfrm{eid}.pos.X"))]);
+    let x_at = index_of(&a, &x) as usize;
+    assert!(x_at > entry && x_at < own, "its channels sit in its node");
+    // The node's title counts it (CHL-141), and its channels are its own.
+    let name = a.editor.scene.item(id).unwrap().name.clone();
+    assert_eq!(
+        rows_of::entry_title(&a.editor.scene, id, &name, eid),
+        format!("Position ({name}) (2)")
+    );
+    let under = rows_of::channels_under(rows, entry);
+    assert_eq!(under.len(), 3, "{under:?}");
+    assert!(under.iter().all(|c| c.contains("xfrm")), "{under:?}");
+    let own_under = rows_of::channels_under(rows, own);
+    assert!(
+        !own_under.iter().any(|c| c.contains("xfrm")),
+        "{own_under:?}"
+    );
+    // Delete takes it away again.
+    a.channels_list_run(vec![format!(
+        "operandi.transform.deleteEntry item:{id} entry:{eid}"
+    )]);
+    frame(&mut a, &ctx);
+    assert!(
+        !a.channels_list
+            .rows
+            .iter()
+            .any(|r| matches!(r, RowFor::StackEntry(..))),
+        "{}",
+        a.status
+    );
+}
+
+#[test]
+fn the_option_hides_the_add_rows() {
+    let (mut a, ctx, _) = app();
     a.channels_list.options.add_transforms = false;
     frame(&mut a, &ctx);
     assert!(
         !a.channels_list
             .rows
             .iter()
-            .any(|r| matches!(r, RowFor::AddTransform(..)))
+            .any(|r| matches!(r, RowFor::AddTransform(..))),
+        "CHL-205"
     );
 }
 
