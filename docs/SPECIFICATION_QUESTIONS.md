@@ -11495,6 +11495,12 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 
 ### Channels list panel v1.1 (spec delta CHL-130..226, 2026-12-11, provisional)
 
+- CHL-58 (approved departure, Jason 2026-12-11): a press and drag on a
+  number in the Value column scrubs it (same rates and Shift/Option/Ctrl as
+  number fields; one undo step per drag; a drag on an unselected row
+  selects it). A still click works as before. Reason: users long asked the
+  reference app for this and never got it, and it fits "dragging for
+  everything" across Operandi's number fields.
 - CHL-140..147 (updated with transform stacks stage 1): an "(add ...)" row
   runs `operandi.transform.addEntry kind:<kind> row:0` (one undo step);
   added entries are listed as nodes in stack order, titled by name, with a

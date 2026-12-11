@@ -284,3 +284,40 @@ fn escape_line_clears_the_item_selection() {
         a.status
     );
 }
+
+/// Jason 2026-12-11 (approved departure from CHL-58): dragging a number
+/// value scrubs it, and the whole drag is one undo step.
+#[test]
+fn dragging_a_value_scrubs_it_as_one_undo_step() {
+    let (mut a, ctx, id) = app();
+    let pos = ChannelKey::new(id, "pos.X");
+    let before = operandi_core::animation::read(&a.editor.scene, &pos).unwrap();
+    let undo = a.editor.history.undo.len();
+    let cell = Id::new("drag-test");
+    for (dx, started, stopped) in [
+        (0., true, false),
+        (10., false, false),
+        (10., false, false),
+        (0., false, true),
+    ] {
+        let mut lines = Vec::new();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                lines = a.channel_value_drag(
+                    ui,
+                    cell,
+                    std::slice::from_ref(&pos),
+                    true,
+                    (dx, started, stopped),
+                );
+            });
+        });
+        a.channels_list_run(lines);
+    }
+    let after = operandi_core::animation::read(&a.editor.scene, &pos).unwrap();
+    assert!(
+        (after - before - 0.2).abs() < 1e-9,
+        "20 points at 1 cm: {before} -> {after}"
+    );
+    assert_eq!(a.editor.history.undo.len(), undo + 1, "one undo step");
+}

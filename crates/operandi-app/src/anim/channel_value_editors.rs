@@ -371,8 +371,22 @@ impl Operandi {
                     shown
                 };
                 let start = if shown == EMPTY || mixed { "" } else { &shown };
-                match self.flat_value(ui, id, start, colour, why, selected) {
+                let draggable = kind == ValueKind::Number;
+                match self.flat_value(ui, id, start, colour, why, (selected, draggable)) {
                     Flat::Select => return vec![select_line(keys)],
+                    Flat::Drag {
+                        dx,
+                        started,
+                        stopped,
+                    } => {
+                        return self.channel_value_drag(
+                            ui,
+                            id,
+                            keys,
+                            selected,
+                            (dx, started, stopped),
+                        );
+                    }
                     Flat::Commit(text) if kind == ValueKind::Text => Some(Edit::Text(text)),
                     Flat::Commit(text) => {
                         parse_number(&self.editor.scene, &keys[0], &text).map(Edit::Number)
@@ -436,6 +450,68 @@ impl Operandi {
         };
         edit.map(|e| edit_lines(&self.editor.scene, keys, &e))
             .unwrap_or_default()
+    }
+
+    /// A press and drag on a number value (Flat::Drag): every key moves
+    /// from its own starting value; the whole drag is one undo step. A
+    /// drag on an unselected row selects it too.
+    pub(crate) fn channel_value_drag(
+        &mut self,
+        ui: &Ui,
+        id: Id,
+        keys: &[ChannelKey],
+        selected: bool,
+        (dx, started, stopped): (f64, bool, bool),
+    ) -> Vec<String> {
+        type Starts = (Vec<f64>, u64, f64);
+        let slot = id.with("drag");
+        let scene = &self.editor.scene;
+        let (step, whole) = crate::anim::channels_list_values::drag_step(scene, &keys[0]);
+        let mut lines = Vec::new();
+        if started {
+            let starts = keys
+                .iter()
+                .map(|k| animation::read(scene, k).unwrap_or_default())
+                .collect();
+            let mark = self.editor.history_mark();
+            ui.ctx()
+                .data_mut(|d| d.insert_temp::<Starts>(slot, (starts, mark, 0.)));
+            if !selected {
+                lines.push(select_line(keys));
+            }
+        }
+        let Some((starts, mark, total)) = ui.ctx().data(|d| d.get_temp::<Starts>(slot)) else {
+            return lines;
+        };
+        let total = total + dx;
+        if stopped {
+            ui.ctx().data_mut(|d| d.remove::<Starts>(slot));
+            if self.editor.steps_since(mark) > 1 {
+                operandi_core::command_exec::fold_steps(
+                    &mut self.editor,
+                    mark,
+                    "Drag channel value",
+                );
+            }
+            return lines;
+        }
+        ui.ctx()
+            .data_mut(|d| d.insert_temp::<Starts>(slot, (starts.clone(), mark, total)));
+        if dx == 0. {
+            return lines;
+        }
+        for (key, start) in keys.iter().zip(starts) {
+            let mut v = start + total * step;
+            if whole {
+                v = v.round();
+            }
+            lines.extend(edit_lines(
+                &self.editor.scene,
+                std::slice::from_ref(key),
+                &Edit::Number(v),
+            ));
+        }
+        lines
     }
 
     /// Runs the panel's command lines. The lines one frame makes (a merged
