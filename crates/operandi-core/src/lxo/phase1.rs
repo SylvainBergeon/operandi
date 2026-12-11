@@ -20,6 +20,7 @@
 //! visible and are reported (Q-LX-06).
 use super::wire::{Chunk, Reader};
 use super::{Candidate, Control, Error, MAX_LAYER_SETTINGS_BYTES, Report, Result};
+use crate::scene_items::transform_stack::{StackKind, TransformStack};
 use crate::{
     Face,
     Mesh,
@@ -844,12 +845,17 @@ fn instance_source(item: &RawItem, items: &BTreeMap<u32, RawItem>) -> Option<u64
 /// item of that kind; other transforms in the stack (zeroed transforms,
 /// shear) are left out, with a note when they aren't identity
 /// (provisional, LXO-AN-Q02).
-fn item_transform(stack: &[(u32, &RawItem)], report: &mut Report) -> Transform {
+fn item_transform(
+    stack: &[(u32, &RawItem)],
+    report: &mut Report,
+) -> (Transform, Option<TransformStack>) {
     let mut transform = Transform {
         zxy: true,
         order: None,
         ..Default::default()
     };
+    // Which transform item stands for each primary (ITS-03), by pointer.
+    let mut mains: Vec<*const RawItem> = Vec::new();
     for kind in ["translation", "rotation", "scale"] {
         let all: Vec<&RawItem> = stack
             .iter()
@@ -876,7 +882,13 @@ fn item_transform(stack: &[(u32, &RawItem)], report: &mut Report) -> Transform {
                 number(t, &format!("{base}.Z")).unwrap_or(default),
             )
         };
+        mains.push(main as *const RawItem);
         for other in all.iter().filter(|t| !std::ptr::eq(**t, main)) {
+            // Entries the file adds become stack entries (ITS-61); only
+            // zero and pivot ones are still left out with the note.
+            if added_entry_type(other) {
+                continue;
+            }
             if (read(other) - DVec3::splat(default)).abs().max_element() > 1e-9 {
                 report.omit(format!("extra {kind} transforms not combined"));
             }
@@ -906,7 +918,40 @@ fn item_transform(stack: &[(u32, &RawItem)], report: &mut Report) -> Transform {
     if sheared {
         report.omit("shear transforms not imported");
     }
-    transform
+    let stack = item_stack(stack, &mains);
+    (transform, stack)
+}
+
+/// True for a transform item whose `type` word marks an added entry rather
+/// (provisional, see `transform_stack_import`).
+fn added_entry_type(t: &RawItem) -> bool {
+    text(t, "type") == Some(super::transform_stack_import::ADDED_TYPE)
+}
+
+/// The item's `TransformStack` when the file adds entries (ITS-61).
+fn item_stack(stack: &[(u32, &RawItem)], mains: &[*const RawItem]) -> Option<TransformStack> {
+    use super::transform_stack_import::{FileEntry, build};
+    let entries: Vec<(FileEntry, bool)> = stack
+        .iter()
+        .filter_map(|(_, t)| {
+            let (kind, base, default) = match t.kind.as_str() {
+                "translation" => (StackKind::Position, "pos", 0.),
+                "rotation" => (StackKind::Rotation, "rot", 0.),
+                "scale" => (StackKind::Scale, "scl", 1.),
+                _ => return None,
+            };
+            let at = |axis: &str| number(t, &format!("{base}.{axis}")).unwrap_or(default);
+            let entry = FileEntry {
+                kind,
+                // Added entries keep their visible name (VNAM), not the empty header name.
+                name: t.visible_name.clone().unwrap_or_else(|| t.name.clone()),
+                type_word: text(t, "type").map(str::to_string),
+                value: DVec3::new(at("X"), at("Y"), at("Z")),
+            };
+            Some((entry, mains.contains(&(*t as *const RawItem))))
+        })
+        .collect();
+    build(&entries)
 }
 
 /// A Modo rotation order word (`zxy`).
@@ -1073,7 +1118,8 @@ fn scene(
     for &id in &imported {
         c.check("scene conversion")?;
         let item = &items[&id];
-        let transform = item_transform(stacks.get(&id).map_or(&[][..], |s| s), &mut report);
+        let (transform, transform_stack) =
+            item_transform(stacks.get(&id).map_or(&[][..], |s| s), &mut report);
         // `allOff` hides the item and everything under it (GV-01).
         let eye = super::import_extras::eye(id, &items, &extras);
         let (visible, hides_children) = match eye {
@@ -1135,6 +1181,7 @@ fn scene(
         out.visible = visible;
         out.parent = parent;
         out.transform = transform;
+        out.transform_stack = transform_stack.map(Box::new);
         scene.items.push(out);
     }
     // A mesh preset's layers without an item: meshes in place, named after
