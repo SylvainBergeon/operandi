@@ -11432,3 +11432,10 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   Old Bend: Axis = the Spine's longest direction, Length = its length; the
   old turn axis and Both Sides are dropped.
 - DI-Q2: Weight Map weights are clamped to 0..1.
+
+- LXO-STACK-Q1 (ITS-61, provisional): which `type` word of an LXO transform
+  item marks an entry the user added, as opposed to core, zero or pivot
+  ones? Built reading only the word `other` as added (kept as a stack
+  entry); every other non-core item is left out with the old note. Also
+  open: an added Rotation entry uses the item's rotation order, and the
+  format 2-4 reader and export (LXE) still write/read the fixed stack.
