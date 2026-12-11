@@ -11495,10 +11495,14 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 
 ### Channels list panel v1.1 (spec delta CHL-130..226, 2026-12-11, provisional)
 
-- CHL-140..147: Operandi has no transform stack yet (#1074), so the Add
-  Position / Rotation / Scale rows are greyed and only show a status
-  message (Jason 2026-12-11: grey what isn't backed so the panel can merge
-  first). The Transform matrix and the item-type matrices are greyed
+- CHL-140..147 (updated with transform stacks stage 1): an "(add ...)" row
+  runs `operandi.transform.addEntry kind:<kind> row:0` (one undo step);
+  added entries are listed as nodes in stack order, titled by name, with a
+  counter "(2)", "(3)" counting up from the bottom while the name is the
+  default. Entries are not items in Operandi, so the new entry is not
+  added to the item selection (CHL-147's selection part not built).
+  Right-click an added node: Reset Transform / Delete Transform. Added
+  Rotation nodes have no Rotation Order row (they turn in the item's). The Transform matrix and the item-type matrices are greyed
   placeholders; inherit rows are not listed (no inherit flags yet).
 - CHL-180..185: the Haul column records button and direction for the
   session only (not saved, not undoable); there is no Channel Haul tool
