@@ -1253,12 +1253,35 @@ fn scene(
     Ok(Candidate { scene, report })
 }
 
+/// Turns polygons of one or two points into open lines (#1145). The file
+/// may store them as ordinary polygons, but a polygon needs three points;
+/// as lines they keep their points, tags and place in the list (a copied
+/// edge pastes the same way, CLP-04). Provisional: no spec covers them.
+/// Returns how many were turned.
+fn short_polygons_as_lines(faces: &[Face], representations: &mut [PolygonRepresentation]) -> usize {
+    /// A polygon needs this many points; fewer make a line.
+    const POLYGON_POINTS: usize = 3;
+    let mut turned = 0;
+    for (face, representation) in faces.iter().zip(representations.iter_mut()) {
+        let n = face.vertices.len();
+        if (1..POLYGON_POINTS).contains(&n) {
+            *representation = PolygonRepresentation::Polyline {
+                closed: false,
+                curve: crate::CurveKind::Line,
+            };
+            turned += 1;
+        }
+    }
+    turned
+}
+
 /// Builds one layer's mesh, with notes on what was dropped or marked.
 fn build_mesh(
-    layer: Layer,
+    mut layer: Layer,
     name: &str,
     renames: Option<&BTreeMap<String, String>>,
 ) -> Result<(Mesh, Vec<String>)> {
+    let lines = short_polygons_as_lines(&layer.faces, &mut layer.representations);
     let mut mesh = Mesh {
         vertices: layer.points,
         faces: layer.faces.into(),
@@ -1327,6 +1350,11 @@ fn build_mesh(
     // Modo keeps zero-area polygons and non-manifold edges; so does
     // Operandi, marked the way every other importer marks them.
     let mut notes = Vec::new();
+    if lines > 0 {
+        notes.push(format!(
+            "{name}: {lines} polygon(s) with only one or two points imported as lines"
+        ));
+    }
     if stray > 0 {
         notes.push(format!(
             "{name}: {stray} edge weights on edges no polygon has were not imported"
