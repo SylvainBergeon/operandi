@@ -541,6 +541,8 @@ mod lxo_old_scenes;
 mod lxo_phase1_clean_spec;
 #[path = "lxo_resource_safety.rs"]
 mod lxo_resource_safety;
+#[path = "lxo_short_polygons.rs"]
+mod lxo_short_polygons;
 #[path = "lxp_local_presets.rs"]
 mod lxp_local_presets;
 #[path = "m2_demo_scenes.rs"]
