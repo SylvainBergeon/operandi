@@ -1391,6 +1391,8 @@ impl Operandi {
         // every frame and isn't saved.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         native::install(cc.egui_ctx.clone());
+        // #1144: Operandi's own orbit, pan and zoom pointers.
+        crate::input_devices::nav_pointer::install();
         open_documents::connect(cc.egui_ctx.clone());
         if let Some(s) = &cc.wgpu_render_state {
             gpu_backend::watch_device_lost(&s.device);

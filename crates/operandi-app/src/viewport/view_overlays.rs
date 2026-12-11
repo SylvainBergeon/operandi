@@ -50,13 +50,14 @@ impl Operandi {
 
     /// The pointer shows what the navigation drag does (Leo, 2026-11-28),
     /// as the system pointer's shape: a drawn sign trailed the mouse
-    /// (2026-12-01).
-    pub(super) fn set_navigation_cursor(&self, ui: &Ui, response: &Response, r: Rect) {
+    /// (2026-12-01). During the drag the shape holds wherever the pointer
+    /// goes, other panels included (NC-25), and stays the one picked at
+    /// the press (NC-26: the gesture's kind is fixed then).
+    pub(super) fn set_navigation_cursor(&self, ui: &Ui, response: &Response, _r: Rect) {
         if let Some(g) = &self.navigation
             && let input::GestureKind::Navigate(kind) = g.kind
-            && r.contains(g.last)
         {
-            ui.ctx().set_cursor_icon(nav_cursor::icon(kind, true));
+            nav_cursor::show(ui.ctx(), kind, true);
         } else if response.hover_pos().is_some()
             && self.navigation.is_none()
             && let Some(kind) = nav_cursor::waiting(
@@ -68,8 +69,9 @@ impl Operandi {
             // #238: the shape shows as soon as the keys are held, before
             // the press, so the pointer says what a drag will do. A key
             // press or release is input, so the frames that change it
-            // come by themselves.
-            ui.ctx().set_cursor_icon(nav_cursor::icon(kind, false));
+            // come by themselves. Only over a view (NC-28), and over a
+            // tool's own pointer (NC-29).
+            nav_cursor::show(ui.ctx(), kind, false);
         }
     }
 
