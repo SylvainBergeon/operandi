@@ -11140,6 +11140,12 @@ Emboss press (SF-25). 75 of the 146 reference cases match
 - Built: EBM-01/04 (the offset edges close into one ring: each end polygon gets one straight edge between the two side rows' points), EBM-03 (the band between the bevel's end and that edge is one flat polygon). EBM-02 already held on main: a bevelled edge ending at a corner cuts the corner off the end polygon, no triangle. All five reference cases (square and triangle ends, mitering on/off, Round Level 0/1) match point and polygon counts.
 - **EBM-Q1** Several bevelled edges meeting at one corner, Width mode, Square/Sharp shapes and non-flat end regions weren't measured. Polygons beside a bevelled edge keep following the strip's outline; every other polygon next to a strip gets one straight edge. Where two ends' rows across one end polygon would cross (three sides of a square bevelled wide), the end polygons keep no row. *Provisional.*
 
+## Edge Bevel Mitering Offset round a corner cap (research note EBV-01..06, 2026-12-11, branch edge-bevel-miter-cap-ring)
+
+- Built: EBV-03/06 (the ring also goes round the cap closing a strip's end where four or more polygons meet: one band in each polygon bordering it, the cap unchanged), EBV-05 (a strip's far cap too). EBV-01/02 (the caps themselves) already held. V4, V5 and T4 match point and polygon counts with mitering on and off.
+- Built: EBV-04 (two strips meeting at a corner share an edge; with mitering their bands meet on a mitre edge from the shared corner to the bands' inset corner) and Square/Sharp at a four-polygon corner (the old point stays as the strip's middle point, no cap). T3 and V4 Square/Sharp match the reference counts.
+- **EBV-Q1** Round Level above 0 at a cap corner, three or more bevelled edges at one corner, and Width mode's distance rule weren't measured. *Provisional.*
+
 ## Setup toolset gaps (MISSING-TOOLS 2026-11-23, branch setup-toolset-gaps)
 
 - Built: the Setup set's **Locator** button (Add Locator, also in the Animation set), a **Match** row (Match, Position, Rotation, Scale: `item.drop action:match…` with no destination) and a **Work Plane** row (Align to Selection, and the new `operandi.workPlane.reset`). Text buttons until the icon studio renders icons for them.
@@ -11440,6 +11446,8 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   old turn axis and Both Sides are dropped.
 - DI-Q2: Weight Map weights are clamped to 0..1.
 
+- LXO-STACK-Q1: answered (research note lxo-transform-types-2026-12-11): `none` = user-added entry, `21` = Zero, `piv`/`sys`/`inv` = pivots. Built: `none` entries kept as stack entries. Open: an added Rotation entry uses the item's rotation order; the format 2-4 reader and export still use the fixed stack.
+
 ## Channels list panel (CHL-xx, 2026-12-11, provisional)
 
 - CHL-21: Operandi items carry their transforms themselves (no separate
@@ -11487,10 +11495,20 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 
 ### Channels list panel v1.1 (spec delta CHL-130..226, 2026-12-11, provisional)
 
-- CHL-140..147: Operandi has no transform stack yet (#1074), so the Add
-  Position / Rotation / Scale rows are greyed and only show a status
-  message (Jason 2026-12-11: grey what isn't backed so the panel can merge
-  first). The Transform matrix and the item-type matrices are greyed
+- CHL-58 (approved departure, Jason 2026-12-11): a press and drag on a
+  number in the Value column scrubs it (same rates and Shift/Option/Ctrl as
+  number fields; one undo step per drag; a drag on an unselected row
+  selects it). A still click works as before. Reason: users long asked the
+  reference app for this and never got it, and it fits "dragging for
+  everything" across Operandi's number fields.
+- CHL-140..147 (updated with transform stacks stage 1): an "(add ...)" row
+  runs `operandi.transform.addEntry kind:<kind> row:0` (one undo step);
+  added entries are listed as nodes in stack order, titled by name, with a
+  counter "(2)", "(3)" counting up from the bottom while the name is the
+  default. Entries are not items in Operandi, so the new entry is not
+  added to the item selection (CHL-147's selection part not built).
+  Right-click an added node: Reset Transform / Delete Transform. Added
+  Rotation nodes have no Rotation Order row (they turn in the item's). The Transform matrix and the item-type matrices are greyed
   placeholders; inherit rows are not listed (no inherit flags yet).
 - CHL-180..185: the Haul column records button and direction for the
   session only (not saved, not undoable); there is no Channel Haul tool
@@ -11560,6 +11578,18 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 - CHL-55, CHL-99: String and Divider user channels are now listed (they
   hold no number, so they were never keyable); String sets through
   `operandi.rig.userChannelSet text:`.
+
+## Navigation pointers (NC-20..32, #1144, 2026-12-11, provisional)
+
+- NC-Q1: the spec was observed on macOS only. Windows and Linux get the
+  same three Operandi pointers (orbit, pan, zoom), drawn in code
+  (`viewport/nav_pointer.rs`) as 24 px images with a centre hot spot.
+- NC-31 (drag on a header navigation icon): the pointer stays hidden and
+  held at the press point during the drag, as before (VB-Q3); the spec
+  says it stays visible and still at the icon. Hover shows the pointer.
+- NC-24 keys the shape to the navigation action (NC-11), so a remapped
+  combo shows the shape of what it does. Wheel zoom leaves the pointer
+  alone (NC-30, unchanged).
 
 ## Mesh data carry: are these differences between tools intended? (MC-Q, 2026-12-11)
 

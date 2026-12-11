@@ -537,8 +537,9 @@ impl Mesh {
         }
         Ok(())
     }
-    /// Why polygon `fi` makes the mesh invalid, if it does (`validate`).
-    fn face_error(&self, fi: usize, f: &Face) -> Option<String> {
+    /// Whether polygon `fi` has a point count or a point number no mesh
+    /// can hold (`validate`); importers skip such polygons (#1145).
+    pub fn face_shape_is_invalid(&self, fi: usize, f: &Face) -> bool {
         // A polygon needs three points, a line two (copied edges paste
         // as two-point lines, CLP-04), except a one-point polygon:
         // Make Polygon from one point (make-split-2026-11-05 rule 2,
@@ -552,11 +553,15 @@ impl Mesh {
             Some(crate::PolygonRepresentation::Polyline { .. }) => 2,
             _ => 3,
         };
-        if f.vertices.len() < min
+        f.vertices.len() < min
             || f.vertices.len() > 4096
             || f.vertices
                 .iter()
                 .any(|&i| i as usize >= self.vertices.len())
+    }
+    /// Why polygon `fi` makes the mesh invalid, if it does (`validate`).
+    fn face_error(&self, fi: usize, f: &Face) -> Option<String> {
+        if self.face_shape_is_invalid(fi, f)
             || (repeats(&f.vertices) && !self.attributes.degenerate_faces.contains(&(fi as u32)))
         {
             return Some(format!("Invalid face {fi}"));

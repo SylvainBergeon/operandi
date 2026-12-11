@@ -265,6 +265,8 @@ mod edge_bevel_l_shape;
 #[cfg(operandi_specs)]
 #[path = "edge_bevel_measured.rs"]
 mod edge_bevel_measured;
+#[path = "edge_bevel_miter_cap.rs"]
+mod edge_bevel_miter_cap;
 #[path = "edge_bevel_miter_ring.rs"]
 mod edge_bevel_miter_ring;
 #[path = "edge_bevel_normal_map.rs"]
@@ -541,6 +543,8 @@ mod lxo_old_scenes;
 mod lxo_phase1_clean_spec;
 #[path = "lxo_resource_safety.rs"]
 mod lxo_resource_safety;
+#[path = "lxo_short_polygons.rs"]
+mod lxo_short_polygons;
 #[path = "lxp_local_presets.rs"]
 mod lxp_local_presets;
 #[path = "m2_demo_scenes.rs"]
@@ -1179,6 +1183,12 @@ mod topology_tools;
 mod transform_duplicate;
 #[path = "transform_parity_options.rs"]
 mod transform_parity_options;
+#[path = "transform_stack_bypass.rs"]
+mod transform_stack_bypass;
+#[path = "transform_stack_commands.rs"]
+mod transform_stack_commands;
+#[path = "transform_stack_keys.rs"]
+mod transform_stack_keys;
 #[path = "transform_steps.rs"]
 mod transform_steps;
 #[path = "transformed_component_tools.rs"]

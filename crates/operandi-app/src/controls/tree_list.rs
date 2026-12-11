@@ -734,6 +734,8 @@ pub(crate) struct TreeState<K> {
     pub tool_rects: HashMap<String, Rect>,
     /// Column divider x positions from the last frame (tests).
     pub dividers: Vec<f32>,
+    /// The header row's top and bottom from the last frame (tests).
+    pub header_y: Rangef,
     /// The body's whole rect last frame (tests: lines run its height).
     pub body: Rect,
     /// The Name column's header text instead of "Name" (the Channels
@@ -766,6 +768,7 @@ impl<K> Default for TreeState<K> {
             cells: HashMap::new(),
             tool_rects: HashMap::new(),
             dividers: Vec::new(),
+            header_y: Rangef::new(0., 0.),
             body: Rect::NOTHING,
             name_heading: None,
             reorder_columns: false,
@@ -1225,6 +1228,7 @@ fn header_row<K>(
         );
     }
     state.dividers.clear();
+    state.header_y = rect.y_range();
     for (i, (column, span)) in spec.columns.iter().zip(spans).enumerate() {
         let cell = Rect::from_x_y_ranges(*span, rect.y_range());
         let movable = state.reorder_columns && column.kind == ColumnKind::Value;
