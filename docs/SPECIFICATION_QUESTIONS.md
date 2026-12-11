@@ -2646,6 +2646,8 @@ Linking (LP-30..32) is **not built**: Operandi has no item groups yet
   modes); Channel Name unique per item (letters, digits, spaces, _);
   numbers clamp to the limits, Integers round; Divider is a heading row.
   Stored and saved; nothing links them. No Edit User Channel rename yet.
+  (Superseded 2026-12-11 by CHL-70: one store with the rig's user
+  channels, which key and link.)
 - **LPROP-Q37 Tags.** Built-in Comment (multi-line) plus custom types
   typed in Add Tags; one tag per type; no tag-definition preferences.
 
@@ -11133,6 +11135,17 @@ Emboss press (SF-25). 75 of the 146 reference cases match
 - **EBS-Q1** Width mode at one Round segment wasn't measured (EBS-09 is Level 1). Built as "Width keeps the point": a flat triangle at the rim closes the end. Does the reference slide the end there as Inset mode does? *Provisional.*
 - **EBS-Q2** A library profile in place of Round/Square/Sharp follows the segment rule (one segment in Inset mode slides, otherwise the point is kept). Unmeasured. *Provisional.*
 
+## Edge Bevel Mitering Offset around the ends (research note EBM-01..05, 2026-12-11, branch edge-bevel-miter-ring)
+
+- Built: EBM-01/04 (the offset edges close into one ring: each end polygon gets one straight edge between the two side rows' points), EBM-03 (the band between the bevel's end and that edge is one flat polygon). EBM-02 already held on main: a bevelled edge ending at a corner cuts the corner off the end polygon, no triangle. All five reference cases (square and triangle ends, mitering on/off, Round Level 0/1) match point and polygon counts.
+- **EBM-Q1** Several bevelled edges meeting at one corner, Width mode, Square/Sharp shapes and non-flat end regions weren't measured. Polygons beside a bevelled edge keep following the strip's outline; every other polygon next to a strip gets one straight edge. Where two ends' rows across one end polygon would cross (three sides of a square bevelled wide), the end polygons keep no row. *Provisional.*
+
+## Edge Bevel Mitering Offset round a corner cap (research note EBV-01..06, 2026-12-11, branch edge-bevel-miter-cap-ring)
+
+- Built: EBV-03/06 (the ring also goes round the cap closing a strip's end where four or more polygons meet: one band in each polygon bordering it, the cap unchanged), EBV-05 (a strip's far cap too). EBV-01/02 (the caps themselves) already held. V4, V5 and T4 match point and polygon counts with mitering on and off.
+- Built: EBV-04 (two strips meeting at a corner share an edge; with mitering their bands meet on a mitre edge from the shared corner to the bands' inset corner) and Square/Sharp at a four-polygon corner (the old point stays as the strip's middle point, no cap). T3 and V4 Square/Sharp match the reference counts.
+- **EBV-Q1** Round Level above 0 at a cap corner, three or more bevelled edges at one corner, and Width mode's distance rule weren't measured. *Provisional.*
+
 ## Setup toolset gaps (MISSING-TOOLS 2026-11-23, branch setup-toolset-gaps)
 
 - Built: the Setup set's **Locator** button (Add Locator, also in the Animation set), a **Match** row (Match, Position, Rotation, Scale: `item.drop action:match…` with no destination) and a **Work Plane** row (Align to Selection, and the new `operandi.workPlane.reset`). Text buttons until the icon studio renders icons for them.
@@ -11434,3 +11447,124 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 - DI-Q2: Weight Map weights are clamped to 0..1.
 
 - LXO-STACK-Q1: answered (research note lxo-transform-types-2026-12-11): `none` = user-added entry, `21` = Zero, `piv`/`sys`/`inv` = pivots. Built: `none` entries kept as stack entries. Open: an added Rotation entry uses the item's rotation order; the format 2-4 reader and export still use the fixed stack.
+
+## Channels list panel (CHL-xx, 2026-12-11, provisional)
+
+- CHL-21: Operandi items carry their transforms themselves (no separate
+  transform items), so the Position, Rotation and Scale nodes always sit
+  inside the item node, titled "Position (Item)"; no "Transform"/Matrix4
+  row and no Rotation Order row yet (Rotation Order isn't keyable here).
+- CHL-28: no internal channels are listed today, so there is no Show All
+  option yet.
+- CHL-29: built-in channels have no display labels yet; rows show the
+  internal name in title case ("drawSize" -> "Draw Size") and the internal
+  name in the tooltip.
+- CHL-42: Source shows the active render pass's name when it holds the
+  channel, "keys" when animated, "edit" for an edit not keyed yet, "link"
+  when driven, else empty. Operandi has no setup or action layers.
+- CHL-13 (Group Members) and CHL-31's "FirstItem, etc." header text are
+  not built; a merged item node reads "Item [n]".
+- CHL-80 (row menu, provisional): Cut copies, then runs Remove All (keys
+  go too: the copy keeps values only, not animation). Paste only goes
+  between channels of the same kind (angle, distance, percent, integer,
+  boolean, enum with the same choices, plain number); the kind comes from
+  the copied channel when it was copied, so an angle pasted on a distance
+  changes nothing.
+- CHL-81, 90, 92 (row menu, provisional): the "set value" slot, Move/Assign
+  Setup Value entries and Assign Channel as Input/Output are left out
+  (Operandi has none of those features); Add Channel to Schematic puts the
+  channels on the Schematic's current page, making a first page when there
+  is none. CHL-83: Key Set is left out (no key sets).
+- CHL-87 (provisional): Bake runs the current range with no range dialog and
+  no ellipsis in its label.
+- CHL-91 (provisional): Input Items are the targets of the piece that
+  drives the channel; Output Items are the controlled items of pieces that
+  read the channel's item (a link reads its driver channel only).
+- CHL-97 (provisional): a lock guards the value: `item.channel`,
+  `transform.channel`, `operandi.rig.userChannelSet`, Paste, Remove Value,
+  Remove All and Cut are refused in core. Keying, Remove Key, Bake and
+  deleting a user channel stay allowed. Locks are saved (native 118).
+- CHL-62, 65 (provisional): S, I and O are extra keys scoped "Over the
+  Channels panel" (Input Map editor); they work in every selection mode.
+- Row menu entries show no shortcut text yet (the panel's own S, I and O
+  keys are not listed beside the entries).
+- CHL-17: header order Lock, Load, Animated Only, Transform Channels, Item
+  Channels, then an Options menu (Group by Item / Flat List, Show Merged)
+  and the funnel last (UIC-132). Superseded by v1.1 below (icon buttons,
+  gear on the right).
+
+### Channels list panel v1.1 (spec delta CHL-130..226, 2026-12-11, provisional)
+
+- CHL-140..147: Operandi has no transform stack yet (#1074), so the Add
+  Position / Rotation / Scale rows are greyed and only show a status
+  message (Jason 2026-12-11: grey what isn't backed so the panel can merge
+  first). The Transform matrix and the item-type matrices are greyed
+  placeholders; inherit rows are not listed (no inherit flags yet).
+- CHL-180..185: the Haul column records button and direction for the
+  session only (not saved, not undoable); there is no Channel Haul tool
+  yet, and assigning says so in the status bar.
+- CHL-200: the options gear sits at the right end of the panel's header
+  (the tab bar has no gear slot).
+- CHL-160: "Edited" uses the constant dot's grey; ChannelStatus::Constant
+  stands in for "not at its default" (no defaults table).
+- CHL-190: the search row is the shared tree-list search (text/pattern,
+  match case, flat), kept as is for UIC-40.
+- CHL-213: Esc over the panel clears the item selection; it is handled in
+  the panel's draw, not the Input Map.
+- CHL-202, 203: Group by Package and Show All are greyed (no packages, no
+  hidden channels).
+- Header and row-mark icons are painted placeholders until the icon studio
+  renders the ICONS.md set.
+
+### User channels in the Channels panel (lane C, CHL-25, 70..78, 93, 94; provisional)
+
+- CHL-75: Edit User Channel is a small dialog (OK / Cancel, one undo step),
+  not a popover that applies each field as you commit it. "Remove Minimum /
+  Maximum Value" are the Use Minimum / Maximum checkboxes, unticked.
+- CHL-25 / CHL-26: Operandi has no separate transform items, so the
+  "(add user channel)" row sits only at the end of an item's node (merged:
+  the first item's), never under Position, Rotation or Scale, and there is
+  no row in Flat List (it has no nodes). New channels are always made on
+  the item.
+- CHL-70: the Default, Minimum and Maximum fields are plain numbers (angles
+  in radians, distances in metres, percentages 0 to 1), the units the
+  commands take; the tooltip says so. Unit-aware fields need the type to
+  change the row's unit while the dialog is open.
+- CHL-71: Types are Float, Distance, Angle, Percentage, Time, Integer,
+  Boolean, String and Divider (the v1 minimum plus Time, which the core
+  already has). Choice exists in core but is not offered yet.
+- CHL-73: RGB and RGBA need the float type; the commands (not only the
+  dialog) refuse anything else.
+- CHL-74 / CHL-24: String and Divider user channels are listed after the
+  number ones, not in creation order among them.
+- CHL-76: Change User Channel Type is for number channels only (String and
+  Divider can't change); it keeps the name, keys and place in the list.
+- CHL-77: Delete Channel on several channels runs one command per channel,
+  so it is one undo step per channel, not one in total (provisional).
+- #1103 (the Properties tab's Add User Channel box closed on every click):
+  fixed by CHL-70's one store: the tab's Add User Channel... now opens the
+  Channels panel's Create User Channel dialog, and its rows are the rig
+  user channels (each with a ✕ to delete it; a String's text is editable).
+  Older files' item-extras channels move to the rig's user channels on
+  open (spaces in a name become _, the old name stays the label).
+
+- CHL-103 (drag, provisional): only channel rows carry a drag; an item or
+  Position/Rotation/Scale node row does not (dragging a node to bring all
+  its channels is unbuilt). A drag from an unselected row brings only that
+  row and leaves the selection as it was; a selected row brings the whole
+  selection. A faded name follows the pointer. CHL-101: the Groups list
+  already took channel drags for pass groups (RP-Q12); item-group and
+  channel-set rows take none yet.
+- CHL-50..57 (value cells, provisional): the Value column has no
+  click-pause-click; a number is one click then typing (the shared field,
+  UIC-51), because the shared field is click-to-type already. Booleans read
+  True/False as text (no checkbox). Item-link lists show every other item
+  with a filter over 8 entries; "suitable items" (CHL-56) is unknown, so
+  all are offered. Text with a double quote in it stores it as an
+  apostrophe (the command line has no escape).
+- CHL-97: no lock command exists yet; `channel_locked` in
+  channel_value_editors.rs is a stub returning false until the row-menu
+  lane lands Lock. Driven channels (CHL-98) already refuse and grey.
+- CHL-55, CHL-99: String and Divider user channels are now listed (they
+  hold no number, so they were never keyable); String sets through
+  `operandi.rig.userChannelSet text:`.

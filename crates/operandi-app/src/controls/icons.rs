@@ -627,6 +627,38 @@ pub enum Icon {
     UvExport,
     /// UV tab: Peeler.
     UvPeeler,
+    /// Channels panel header (CHL-130): Load Animated Only.
+    ChannelsAnimatedOnly,
+    /// Channels panel header (CHL-130): Load Group Members.
+    ChannelsGroupMembers,
+    /// Channels panel header (CHL-130): Load Item Channels.
+    ChannelsItem,
+    /// Channels panel header (CHL-130): Load Selected.
+    ChannelsLoadSelected,
+    /// Channels panel header (CHL-130): Lock.
+    ChannelsLock,
+    /// Channels panel header (CHL-130): view options.
+    ChannelsOptions,
+    /// Channels panel header (CHL-130): search.
+    ChannelsSearch,
+    /// Channels panel header (CHL-130): search, row open (CHL-190).
+    ChannelsSearchOn,
+    /// Channels panel header (CHL-130): Load Transform Channels.
+    ChannelsTransform,
+    /// Channels panel Haul column (CHL-181..184): drag any way.
+    HaulDragAny,
+    /// Channels panel Haul column (CHL-181..184): sideways drag.
+    HaulDragSideways,
+    /// Channels panel Haul column (CHL-181..184): up-and-down drag.
+    HaulDragUpDown,
+    /// Channels panel Haul column (CHL-181..184): mouse, no button.
+    HaulMouse,
+    /// Channels panel Haul column (CHL-181..184): mouse, left button.
+    HaulMouseLeft,
+    /// Channels panel Haul column (CHL-181..184): mouse, middle button.
+    HaulMouseMiddle,
+    /// Channels panel Haul column (CHL-181..184): mouse, right button.
+    HaulMouseRight,
 }
 /// One table: each icon's file in assets/icons (named as in the generator's
 /// output) and its embedded artwork. Add Loop uses the Loop Cut artwork;
@@ -1288,6 +1320,22 @@ icon_files! {
     PrimPlane => "prim-plane",
     UvExport => "uv-export",
     UvPeeler => "uv-peeler",
+    ChannelsAnimatedOnly => "channels-animated-only",
+    ChannelsGroupMembers => "channels-group-members",
+    ChannelsItem => "channels-item",
+    ChannelsLoadSelected => "channels-load-selected",
+    ChannelsLock => "channels-lock",
+    ChannelsOptions => "channels-options",
+    ChannelsSearch => "channels-search",
+    ChannelsSearchOn => "channels-search-on",
+    ChannelsTransform => "channels-transform",
+    HaulDragAny => "haul-drag-any",
+    HaulDragSideways => "haul-drag-sideways",
+    HaulDragUpDown => "haul-drag-updown",
+    HaulMouse => "haul-mouse",
+    HaulMouseLeft => "haul-mouse-left",
+    HaulMouseMiddle => "haul-mouse-middle",
+    HaulMouseRight => "haul-mouse-right",
 }
 
 fn rasterize(icon: Icon, pixels: u32) -> Result<ColorImage, String> {
@@ -1470,6 +1518,22 @@ pub fn disclosure(ui: &Ui, rect: Rect, openness: f32) {
         Icon::Disclosure,
         (openness - 1.) * std::f32::consts::FRAC_PI_2,
     );
+}
+
+/// The Items list's type icon for a non-locator item (also the Channels
+/// panel's item rows).
+pub(crate) fn item_type_icon(item: &operandi_core::Item) -> Icon {
+    if item.backdrop.is_some() {
+        Icon::Polygon
+    } else if item.is_falloff() {
+        // MSF-03: falloff items are listed like any other item.
+        Icon::Falloff
+    } else if operandi_core::muscle::is_muscle(item) {
+        // MU-01: a muscle is a mesh, but it reads as a muscle in the list.
+        Icon::Muscle
+    } else {
+        Icon::Cube
+    }
 }
 
 #[cfg(test)]

@@ -254,7 +254,7 @@ fn headless_entries_carry_their_arguments() {
     // API 4 adds operandi.kit.edit, driverStack and driverWire.
     // operandi.physics.surface.add / set / freeze (stage 11).
     // Six operandi.transform.*Entry commands (transform stacks, #1074).
-    assert_eq!(crate::command_exec::specs().count(), 552);
+    assert_eq!(crate::command_exec::specs().count(), 555);
 }
 
 #[test]

@@ -6,7 +6,7 @@
 //! 4. Delete removes an added entry; primaries can't be deleted or renamed.
 //! 5. Deleting the last added entry leaves the item storing no stack.
 //! 6. Every command is one undo step; undo and redo agree.
-//! 7. The stack survives save and reopen, as native version 118.
+//! 7. The stack survives save and reopen, as native version 119.
 //! 8. Bad arguments and locked items are refused and change nothing.
 use glam::{DMat4, DVec3};
 use operandi_core::*;
@@ -152,7 +152,7 @@ fn every_edit_is_one_undo_step_and_undoes() {
 }
 
 #[test]
-fn the_stack_survives_save_and_reopen_as_version_118() {
+fn the_stack_survives_save_and_reopen_as_version_119() {
     let mut e = editor();
     run(
         &mut e,
@@ -169,7 +169,7 @@ fn the_stack_survives_save_and_reopen_as_version_118() {
     .unwrap();
     let bytes = persistence::encode(&e.scene).unwrap();
     let doc: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(doc["version"], 118);
+    assert_eq!(doc["version"], 119);
     let reopened = persistence::decode(&bytes).unwrap();
     assert_eq!(
         reopened.items[0].transform_stack,

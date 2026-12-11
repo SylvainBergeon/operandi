@@ -982,15 +982,27 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `min` (number): Minimum.
   - `max` (number): Maximum.
   - `default` (number): Default value.
+  - `type` (string): New value type for a number channel (CHL-76); it keeps its name and place.
+  - `removeMin` (boolean): Remove the minimum (CHL-75).
+  - `removeMax` (boolean): Remove the maximum (CHL-75).
 - **`operandi.rig.userChannelRemove`** — Delete a user channel, its keys and every link using it, one undo step (the status line says how many links went).
   - `item` (integer): Item id (default the active item).
   - `name` (string, required): Channel name.
 - **`operandi.rig.userChannelSet`** — Set a user channel's value (name.X for one component of a vector channel), one undo step; Auto Key keys it like any channel edit.
   - `item` (integer): Item id (default the active item).
   - `name` (string, required): Channel name.
-  - `value` (number, required): The value: percents 0–1, angles radians, true/false for a boolean.
+  - `value` (number): The value: percents 0–1, angles radians, true/false for a boolean.
+  - `text` (string): A String channel's text (instead of value).
 - **`operandi.channelSet.create`** — Create a channel set from the named or selected channels, one undo step; it becomes the current set and its panel shows over the 3D view.
   - `name` (string): Its name (default Channel Set).
+  - `channels` (string): item:name,... (default the channel selection, UIC-119).
+- **`operandi.channel.lock`** — Lock or unlock channels, one undo step. A locked channel refuses value edits (item.channel, transform.channel, userChannelSet); reading and keying stay allowed.
+  - `channels` (string): item:name,... (default the channel selection, UIC-119).
+  - `lock` (boolean): true locks, false unlocks; left out it toggles (locks unless every channel is locked).
+- **`operandi.channel.selectItems`** — Select the items that drive (direction:input) or are driven by (direction:output) the channels, from the rig's pieces and channel links.
+  - `direction` (string, required): input or output.
+  - `channels` (string): item:name,... (default the channel selection, UIC-119).
+- **`operandi.key.removeValue`** — Delete every key of the channels and leave each static at its first key's value, one undo step.
   - `channels` (string): item:name,... (default the channel selection, UIC-119).
 - **`operandi.channelSet.add`** — Add channels to a channel set, one undo step; ones already in it stay where they are.
   - `set` (integer): Channel set id (default the current set).
@@ -1947,6 +1959,29 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `x` (number): X value (default 0)
   - `y` (number): Y value (default 0)
   - `z` (number): Z value (default 0)
+- **`operandi.transform.addEntry`** — Add a transform entry of kind position, rotation or scale at row (0 = top, default), starting at no move, no turn or 100%. One undo step.
+  - `kind` (string, required): position, rotation or scale.
+  - `row` (integer): Where it goes, counted from the top; default 0.
+  - `name` (string): The entry's name; default `<Kind> (<item>)`.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.deleteEntry`** — Delete an added transform entry. The item's own Position, Rotation and Scale can't be deleted. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.moveEntry`** — Move the row at from to row to (0 = top). Nothing compensates: the item's placement changes with the order. One undo step.
+  - `from` (integer, required): The row to move, counted from the top.
+  - `to` (integer, required): Where it goes.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.resetEntry`** — Reset an added transform entry to its default value. The item's own entries reset with transform.reset. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.renameEntry`** — Rename an added transform entry. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `name` (string, required): The new name.
+  - `item` (integer): Item id; default the active item.
+- **`operandi.transform.setEntry`** — Set an added entry's value as [x, y, z]: metres for position, radians for rotation, factors for scale. One undo step.
+  - `entry` (integer, required): The entry's id, as `operandi.transform.addEntry` made it. Rows can move; the id stays.
+  - `value` (array, required): [x, y, z].
+  - `item` (integer): Item id; default the active item.
 - **`operandi.workPlane.matchPosition`** — Move to the Work Plane origin. No arguments.
 - **`operandi.workPlane.matchRotation`** — Turn to the Work Plane axes. No arguments.
 - **`operandi.workPlane.matchItemPosition`** — Move the selected items to the Work Plane origin. No arguments.

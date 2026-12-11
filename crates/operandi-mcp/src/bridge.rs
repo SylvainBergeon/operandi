@@ -982,7 +982,7 @@ pub const SHADING_STYLES: [&str; 10] = [
 
 /// Side panels `panel_show` names (the app's panel registry; a test there
 /// keeps the two alike).
-pub const PANEL_NAMES: [&str; 18] = [
+pub const PANEL_NAMES: [&str; 19] = [
     "items",
     "shader_tree",
     "groups",
@@ -990,6 +990,7 @@ pub const PANEL_NAMES: [&str; 18] = [
     "mesh_stack",
     "uv_maps",
     "vertex_maps",
+    "channels",
     "preset_browser",
     "command_history",
     "vertex_normal_tools",

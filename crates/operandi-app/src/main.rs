@@ -1003,6 +1003,8 @@ operandi_state! {
     vertex_normal_tools: vertex_normal_ui::VnState,
     /// The Statistics panel (statistics_ui.rs).
     statistics: Box<statistics_ui::StatsState>,
+    /// The Channels panel (anim/channels_list_ui.rs).
+    channels_list: Box<crate::anim::channels_list_ui::ChannelsList>,
     /// The Vertex Maps panel (vertex_maps_ui.rs, #147).
     vertex_maps: Box<vertex_maps_ui::VertexMapsPanel>,
     /// The Render Passes panel and pass batch renders (render_passes_ui.rs).
@@ -3642,6 +3644,8 @@ impl Operandi {
         self.kit_manager_dialogs(ctx);
         self.save_profile_dialog(ctx);
         self.selection_set_dialog(ctx);
+        // The Channels panel's and Properties tab's user channel dialogs.
+        self.channels_list_user_dialog(ctx);
         self.preset_dialog_window(ctx);
         self.set_position_dialog(ctx);
         self.vertex_dialog_window(ctx);

@@ -23,16 +23,23 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // main's 97 (stack rows), 99 (generators) and 100.
 const CURRENT_VERSION: u32 = TRANSFORM_STACK_VERSION;
 
-/// Version 118: an item's transform stack with added Position, Rotation
-/// or Scale entries (#1074, transform_stack.rs). A v117 build would drop
+/// Version 119: an item's transform stack with added Position, Rotation
+/// or Scale entries (#1074, transform_stack.rs). A v118 build would drop
 /// the entries and place the item differently.
-const TRANSFORM_STACK_VERSION: u32 = 118;
+const TRANSFORM_STACK_VERSION: u32 = 119;
 
 fn has_transform_stack(scene: &Scene) -> bool {
     scene
         .items
         .iter()
         .any(|item| item.transform_stack.is_some())
+}
+
+/// Version 118: locked channels (Channels list CHL-84, CHL-97).
+const CHANNEL_LOCK_VERSION: u32 = 118;
+
+fn has_locked_channels(scene: &Scene) -> bool {
+    !scene.animation.locked.is_empty()
 }
 
 /// Version 117: explicitly changed liquid quality settings.
@@ -1345,8 +1352,9 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 21] = [
+    let checks: [(VersionCheck, u32); 22] = [
         (has_transform_stack, TRANSFORM_STACK_VERSION),
+        (has_locked_channels, CHANNEL_LOCK_VERSION),
         (has_liquid_quality_settings, LIQUID_QUALITY_VERSION),
         (has_fine_material_values, MATERIAL_VALUES_VERSION),
         (has_particle_surfaces, PARTICLE_SURFACE_VERSION),
@@ -2082,6 +2090,8 @@ fn settle_document(
     crate::meshops::meshop_deformer_influence::retire_deformer_selections(&mut scene);
     // MSS-01: an op's own selection rows (older versions) become items.
     crate::meshop_selection_items::adopt_legacy(&mut scene);
+    // CHL-70: old item-extras user channels join the rig's user channels.
+    crate::rigging::rig_user_adopt::adopt_item_extras_channels(&mut scene);
     scene.validate()?;
     // TK-42: a reopened scene shows its curves at the saved time; edits
     // that were never keyed don't survive closing it.
@@ -2099,6 +2109,11 @@ fn check_newer_features(doc: &Document) -> Result<()> {
     if doc.version < TRANSFORM_STACK_VERSION && has_transform_stack(&doc.scene) {
         return Err(format!(
             "Transform stacks require native version {TRANSFORM_STACK_VERSION}"
+        ));
+    }
+    if doc.version < CHANNEL_LOCK_VERSION && has_locked_channels(&doc.scene) {
+        return Err(format!(
+            "Locked channels require native version {CHANNEL_LOCK_VERSION}"
         ));
     }
     if doc.version < LIQUID_QUALITY_VERSION && has_liquid_quality_settings(&doc.scene) {
