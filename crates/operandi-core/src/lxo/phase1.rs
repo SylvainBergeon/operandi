@@ -943,7 +943,8 @@ fn item_stack(stack: &[(u32, &RawItem)], mains: &[*const RawItem]) -> Option<Tra
             let at = |axis: &str| number(t, &format!("{base}.{axis}")).unwrap_or(default);
             let entry = FileEntry {
                 kind,
-                name: t.name.clone(),
+                // Added entries keep their visible name (VNAM), not the empty header name.
+                name: t.visible_name.clone().unwrap_or_else(|| t.name.clone()),
                 type_word: text(t, "type").map(str::to_string),
                 value: DVec3::new(at("X"), at("Y"), at("Z")),
             };

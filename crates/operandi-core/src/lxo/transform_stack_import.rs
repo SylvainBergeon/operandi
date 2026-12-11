@@ -6,17 +6,17 @@
 //! kinds is an added entry. Zero, pivot and shear items are not entries yet
 //! (pivot stage): the callers keep composing or noting them as before.
 //!
-//! Provisional (docs/SPECIFICATION_QUESTIONS.md, LXO-STACK-Q1): the specs
-//! don't say which `type` word marks a user-added entry. Only [`ADDED_TYPE`]
-//! does; every other word is read as before (core = primary, the rest left
-//! out with a note), so a file is never misread.
+//! Type words (research note LXO-STACK-Q1): `none` is a user-added entry,
+//! `core` the item's own Position / Rotation / Scale, `21` a Zero item,
+//! `piv` / `sys` pivots and `inv` their inverse. Only `none` is an entry
+//! here; the rest are read as before.
 
 use glam::DVec3;
 
 use crate::scene_items::transform_stack::{StackEntry, StackKind, StackSlot, TransformStack};
 
-/// The `type` word of an entry the user added (provisional, LXO-STACK-Q1).
-pub(super) const ADDED_TYPE: &str = "other";
+/// The `type` word of an entry the user added (answered, LXO-STACK-Q1).
+pub(super) const ADDED_TYPE: &str = "none";
 
 /// One transform item of a stack, in file terms.
 pub(super) struct FileEntry {

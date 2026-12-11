@@ -445,7 +445,7 @@ fn an_added_position_entry_becomes_a_stack_entry() {
         "Extra Position",
         5,
         &[
-            string_channel(TYPE, "other"),
+            string_channel(TYPE, "none"),
             vector("pos", [0., 7., 0.]),
             link_at("xfrmCore", 1, 3),
         ],
