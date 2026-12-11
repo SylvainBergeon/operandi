@@ -11560,3 +11560,15 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 - CHL-55, CHL-99: String and Divider user channels are now listed (they
   hold no number, so they were never keyable); String sets through
   `operandi.rig.userChannelSet text:`.
+
+## Navigation pointers (NC-20..32, #1144, 2026-12-11, provisional)
+
+- NC-Q1: the spec was observed on macOS only. Windows and Linux get the
+  same three Operandi pointers (orbit, pan, zoom), drawn in code
+  (`viewport/nav_pointer.rs`) as 24 px images with a centre hot spot.
+- NC-31 (drag on a header navigation icon): the pointer stays hidden and
+  held at the press point during the drag, as before (VB-Q3); the spec
+  says it stays visible and still at the icon. Hover shows the pointer.
+- NC-24 keys the shape to the navigation action (NC-11), so a remapped
+  combo shows the shape of what it does. Wheel zoom leaves the pointer
+  alone (NC-30, unchanged).

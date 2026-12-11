@@ -24,6 +24,12 @@ module at the end of `src/lib.rs`):
   some text happened to be on the clipboard (2026-11-10). Text fields
   ignore an empty paste.
 
+- Custom pointer images (#1144, 2026-12-11, `operandi_cursor`): the app
+  hands over its navigation pointers once (`set_images`) and asks for one
+  each frame (`request`); eframe makes them from the event loop
+  (`prepare`), and `set_cursor_icon` shows the one asked for instead of
+  egui's icon. egui's `CursorIcon` has no custom images.
+
 **Upgrading eframe/egui:** copy the new egui-winit release here, re-apply
 `operandi.patch` (`patch -p0 src/lib.rs < operandi.patch` from this
 folder, or by hand), and check `cargo test -p egui-winit`. Drop this copy
