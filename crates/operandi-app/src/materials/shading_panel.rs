@@ -159,7 +159,11 @@ pub(crate) fn shading_spec() -> TreeSpec {
             Column::value("Effect", EFFECT, "What the layer drives"),
         ],
         own_search: false,
-        last_fills: false,
+        // #1121: Name's divider drags left too (UIC-41), with Effect taking
+        // what Name gives up; until then Name takes the spare width
+        // (UIC-135). Without this, B couldn't move left of where the
+        // panel's width put it.
+        last_fills: true,
     }
 }
 

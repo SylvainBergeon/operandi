@@ -879,3 +879,42 @@ fn a_replacement_document_closes_the_old_material_dialog() {
     assert_eq!(a.editor.scene, before);
     assert!(a.editor.history.undo.is_empty());
 }
+
+/// #1121: dragging Name's divider left moves the B column left (UIC-41),
+/// with Effect taking the width Name gave up, instead of B staying where
+/// the panel's width put it.
+#[test]
+fn the_blend_column_moves_left_when_names_divider_is_dragged() {
+    let (mut a, ctx) = shading_app();
+    let name = a.shading.tree.dividers[1];
+    let before = a.shading.tree.dividers.clone();
+    let y = a.shading.tree.header_y.center();
+    let from = pos2(name, y);
+    let to = pos2(name - 60., y);
+    draw(&mut a, &ctx, SIZE, vec![Event::PointerMoved(from)]);
+    draw(
+        &mut a,
+        &ctx,
+        SIZE,
+        vec![pointer(from, true, Modifiers::NONE)],
+    );
+    for step in 1..=4 {
+        let at = from.lerp(to, step as f32 / 4.);
+        draw(&mut a, &ctx, SIZE, vec![Event::PointerMoved(at)]);
+    }
+    draw(
+        &mut a,
+        &ctx,
+        SIZE,
+        vec![pointer(to, false, Modifiers::NONE)],
+    );
+    draw(&mut a, &ctx, SIZE, vec![]);
+    let after = &a.shading.tree.dividers;
+    assert!(
+        after[1] < before[1] - 40.,
+        "B starts further left: {before:?} -> {after:?}"
+    );
+    // B and % keep their widths; Effect takes the rest.
+    assert!(((after[2] - after[1]) - (before[2] - before[1])).abs() < 0.5);
+    assert!(((after[3] - after[2]) - (before[3] - before[2])).abs() < 0.5);
+}
