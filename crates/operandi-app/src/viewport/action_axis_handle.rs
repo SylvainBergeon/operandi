@@ -15,6 +15,7 @@
 //! the frame about the main axis only. No snapping. Not an undo step
 //! (AAX-15, Jason 2026-12-12).
 use super::*;
+use glam::DMat3;
 use operandi_core::PickedFrame;
 use operandi_core::auto_axis::{spin_about_main, turn_main};
 

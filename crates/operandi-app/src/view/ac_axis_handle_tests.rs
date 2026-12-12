@@ -2,6 +2,7 @@
 //! ac-axis-fields-2026-12-12 AAX-08/10/11/12, issue #1166).
 use crate::tests::draw;
 use crate::*;
+use glam::DMat3;
 use operandi_core::auto_axis::AxisHandle;
 use operandi_core::{ActionContext, AxisOrientation, CenterMode};
 
@@ -75,13 +76,31 @@ fn the_handle_setting_chooses_the_squares() {
     let rig = Rig::new(AxisHandle::None);
     assert!(rig.a.axis_handle_squares(rig.r()).is_empty());
     let rig = Rig::new(AxisHandle::Single);
-    let centre = rig.a.editor.session.live.as_ref().unwrap().action_frame.unwrap().center;
+    let centre = rig
+        .a
+        .editor
+        .session
+        .live
+        .as_ref()
+        .unwrap()
+        .action_frame
+        .unwrap()
+        .center;
     let squares = rig.a.axis_handle_squares(rig.r());
     assert_eq!(squares.len(), 1);
     assert_eq!(squares[0].axis, 0, "main axis X by default (AAX-Q3)");
-    assert!((squares[0].at - centre).normalize().abs_diff_eq(-DVec3::X, 1e-9));
+    assert!(
+        (squares[0].at - centre)
+            .normalize()
+            .abs_diff_eq(-DVec3::X, 1e-9)
+    );
     let rig = Rig::new(AxisHandle::Two);
-    let axes: Vec<usize> = rig.a.axis_handle_squares(rig.r()).iter().map(|s| s.axis).collect();
+    let axes: Vec<usize> = rig
+        .a
+        .axis_handle_squares(rig.r())
+        .iter()
+        .map(|s| s.axis)
+        .collect();
     assert_eq!(axes, vec![1, 2]);
 }
 
@@ -92,16 +111,35 @@ fn the_handle_setting_chooses_the_squares() {
 fn single_handle_drag_turns_the_frame() {
     let mut rig = Rig::new(AxisHandle::Single);
     let square = rig.a.axis_handle_squares(rig.r())[0];
-    let centre = rig.a.editor.session.live.as_ref().unwrap().action_frame.unwrap().center;
+    let centre = rig
+        .a
+        .editor
+        .session
+        .live
+        .as_ref()
+        .unwrap()
+        .action_frame
+        .unwrap()
+        .center;
     let from = rig.screen(square.at);
+    let steps = rig.a.editor.history.undo.len();
+    let points = rig.a.editor.scene.active().unwrap().mesh.vertices.clone();
     let below = rig.screen(centre) + vec2(0., (rig.screen(centre) - from).length());
     rig.drag(from, below);
     let b = rig.basis();
     assert!(b.x_axis.abs_diff_eq(DVec3::Y, 1e-3), "X now {}", b.x_axis);
-    assert!(b.z_axis.abs_diff_eq(DVec3::Z, 1e-3), "shortest turn keeps Z");
+    assert!(
+        b.z_axis.abs_diff_eq(DVec3::Z, 1e-3),
+        "shortest turn keeps Z"
+    );
     assert_eq!(rig.a.editor.auto_axis.lit(), None, "no button lit (AAX-10)");
-    // The mesh didn't move.
-    assert!(rig.a.editor.history.undo.is_empty(), "no undo step (AAX-15)");
+    // The mesh didn't move, and the turn is no undo step (AAX-15).
+    assert_eq!(rig.a.editor.scene.active().unwrap().mesh.vertices, points);
+    assert_eq!(
+        rig.a.editor.history.undo.len(),
+        steps,
+        "no undo step (AAX-15)"
+    );
 }
 
 /// AAX-11: with Two Handles and main axis Z (square to the Front view),
@@ -113,13 +151,27 @@ fn two_handles_spin_about_the_main_axis() {
     rig.frame(vec![]);
     let squares = rig.a.axis_handle_squares(rig.r());
     let x = squares.iter().find(|s| s.axis == 0).copied().unwrap();
-    let centre = rig.screen(rig.a.editor.session.live.as_ref().unwrap().action_frame.unwrap().center);
+    let centre = rig.screen(
+        rig.a
+            .editor
+            .session
+            .live
+            .as_ref()
+            .unwrap()
+            .action_frame
+            .unwrap()
+            .center,
+    );
     let from = rig.screen(x.at);
     let reach = (from - centre).length();
     let to = centre + vec2(reach, -reach) / 2_f32.sqrt();
     rig.drag(from, to);
     let b = rig.basis();
-    assert!(b.z_axis.abs_diff_eq(DVec3::Z, 1e-9), "main axis kept: {}", b.z_axis);
+    assert!(
+        b.z_axis.abs_diff_eq(DVec3::Z, 1e-9),
+        "main axis kept: {}",
+        b.z_axis
+    );
     let diagonal = DVec3::new(1., 1., 0.).normalize();
     assert!(b.x_axis.abs_diff_eq(diagonal, 1e-3), "X now {}", b.x_axis);
 }
