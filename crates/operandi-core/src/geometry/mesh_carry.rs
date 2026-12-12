@@ -216,6 +216,9 @@ pub fn carry_faces(mesh: &mut Mesh, map: &FaceMap) {
 /// Old code against new code on random meshes.
 #[cfg(test)]
 mod old_vs_new;
+/// Random valid meshes for the old-versus-new checks.
+#[cfg(test)]
+pub(crate) mod test_meshes;
 
 #[cfg(test)]
 mod tests {
