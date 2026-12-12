@@ -570,6 +570,13 @@ pub fn wgpu_configuration() -> egui_wgpu::WgpuConfiguration {
             want.max_storage_buffers_per_shader_stage = want
                 .max_storage_buffers_per_shader_stage
                 .max(have.max_storage_buffers_per_shader_stage);
+            // The fill shader passes 43 values between its stages
+            // (gpu_requirements.rs). On OpenGL egui asks for WebGL2's 31,
+            // well under what desktop drivers allow, and the fill pipeline
+            // was refused (2026-12-12 crash report).
+            want.max_inter_stage_shader_components = want
+                .max_inter_stage_shader_components
+                .max(have.max_inter_stage_shader_components);
             descriptor
         });
         create.native_adapter_selector = Some(std::sync::Arc::new(crate::gpu_backend::select));
@@ -5115,7 +5122,7 @@ const GLASS_RIM_GREY: f32 = 0.85;
 const GLASS_SHINE: f32 = 60.;
 const GLASS_SPEC: f32 = 0.5;
 const GLASS_SOLID: f32 = 0.75;
-const WORLD_SHADER: &str = r#"
+pub(crate) const WORLD_SHADER: &str = r#"
 struct Camera { eye: vec4<f32>, right: vec4<f32>, up: vec4<f32>, forward: vec4<f32>, params: vec4<f32>, view: vec4<f32> };
 @group(0) @binding(0) var<uniform> cam: Camera;
 //{display_shading}

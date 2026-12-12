@@ -157,6 +157,8 @@ pub(crate) struct ChannelsList {
     pub(crate) options: ViewOptions,
     /// CHL-11: the items a locked list keeps showing.
     pub(crate) locked: Option<Vec<u64>>,
+    /// A Value-column drag in progress (channel_value_editors.rs).
+    pub(crate) value_drag: Option<crate::anim::channel_value_editors::ValueDrag>,
     /// The open Create / Edit / Change Type dialog (channels_list_user.rs).
     pub(crate) user_dialog: Option<crate::anim::channels_list_user::UserDialog>,
 }

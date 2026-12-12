@@ -4118,6 +4118,10 @@ fn main() -> eframe::Result {
         &title,
         options,
         Box::new(move |cc| {
+            // A driver the viewport can't use gets a message, not a crash.
+            if let Some(unsupported) = unsupported_graphics(cc) {
+                return Ok(Box::new(unsupported));
+            }
             let mut app = Operandi::new(cc, environment);
             // Start from the restored state, so a window opened maximised
             // keeps its normal size and place for next time.
@@ -4125,6 +4129,24 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     )
+}
+
+/// The "driver not supported" window when the graphics device the window
+/// opened with falls short of what the viewport's shaders need
+/// (gpu_requirements.rs); None when it is enough or there is no device.
+fn unsupported_graphics(
+    cc: &eframe::CreationContext<'_>,
+) -> Option<graphics::gpu_requirements::UnsupportedGraphics> {
+    let state = cc.wgpu_render_state.as_ref()?;
+    let missing = graphics::gpu_requirements::shortfalls(&state.device.limits());
+    if missing.is_empty() {
+        return None;
+    }
+    let info = state.adapter.get_info();
+    let gpu = format!("{:?} · {}", info.backend, info.name);
+    Some(graphics::gpu_requirements::UnsupportedGraphics::new(
+        gpu, missing,
+    ))
 }
 
 /// True when this executable sits in `<name>.app/Contents/MacOS/` on macOS,
