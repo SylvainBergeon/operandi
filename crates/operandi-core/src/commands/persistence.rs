@@ -21,7 +21,15 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = PIXEL_FILTER_VERSION;
+const CURRENT_VERSION: u32 = CYCLES_EXTRAS_VERSION;
+
+/// Version 124: the Render item's Cycles-only rows when they leave
+/// Cycles' defaults (cycles_extras.rs, RS-C list).
+const CYCLES_EXTRAS_VERSION: u32 = 124;
+
+fn has_cycles_extras_rows(scene: &Scene) -> bool {
+    !scene.render.cycles.is_default()
+}
 
 /// Version 123: the Render item's Antialiasing Filter and Filter Width
 /// when they leave Gaussian 1.5 px (RS-S05).
@@ -1389,7 +1397,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 26] = [
+    let checks: [(VersionCheck, u32); 27] = [
+        (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION),
         (has_pixel_filter_rows, PIXEL_FILTER_VERSION),
         (has_gi_tab_rows, GI_TAB_VERSION),
         (has_haul_assignments, HAUL_ASSIGNMENTS_VERSION),
@@ -2144,9 +2153,10 @@ fn settle_document(
     Ok((scene, doc.preset))
 }
 
-/// `check_newer_features` for the Render item's rows (version 122 on).
+/// `check_newer_features` for the Render item's rows (versions 122 to 124).
 fn check_newer_render_rows(doc: &Document) -> Result<()> {
-    let rows: [(VersionCheck, u32, &str); 2] = [
+    let rows: [(VersionCheck, u32, &str); 3] = [
+        (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION, "Cycles rows"),
         (
             has_pixel_filter_rows,
             PIXEL_FILTER_VERSION,

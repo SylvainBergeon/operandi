@@ -20,6 +20,9 @@ pub(crate) fn global_illumination_tab(
     ambient_section(ui, s, defaults, note);
     indirect_section(ui, s, defaults, note);
     caustics_section(ui, s, defaults, note);
+    // RS-C list: Cycles-only sections, after the reference ones.
+    crate::render::render_item_cycles_ui::lights_section(ui, s, defaults, note);
+    crate::render::render_item_cycles_ui::path_guiding_section(ui, s, defaults, note);
 }
 
 /// Ambient Light: an even light from every direction that the camera
@@ -127,5 +130,6 @@ fn caustics_section(
             "Whether bounced light focused by mirrors and glass is traced, such as the \
              sky through a glass. None is faster and cleaner, less real",
         ));
+        crate::render::render_item_cycles_ui::caustics_rows(ui, s, defaults, note);
     });
 }

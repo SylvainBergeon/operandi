@@ -472,6 +472,7 @@ fn cycles_rows(
             0..=MAX_DEPTH,
             "Most bounces through glass and liquids. Too low turns stacked glass black",
         ));
+        crate::render::render_item_cycles_ui::ray_depth_rows(ui, s, defaults, note);
     });
     // RI-12: the rows the spec keeps under More start folded.
     crate::form::rows::section(ui, "More", true, |ui| {
@@ -485,6 +486,7 @@ fn cycles_rows(
             "Bounced light brighter than this is clamped, to stop fireflies. 0 is off. \
              What the camera sees directly is never clamped; keep it above 1",
         ));
+        crate::render::render_item_cycles_ui::more_rows(ui, s, defaults, note);
     });
 }
 

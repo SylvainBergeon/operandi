@@ -23,12 +23,28 @@ Click **Render** at the top of the Shader Tree, then click **Settings** in the P
 | **Diffuse Depth** | The most times light bounces off matte surfaces. 0 is direct light only. Also shown as **Bounces** on the Global Illumination tab. | 8 |
 | **Reflection Depth** | The most mirror and glossy bounces. | 4 |
 | **Refraction Depth** | The most bounces through glass and liquids. Too low turns stacked glass black. | 8 |
+| **Volume Depth** | The most bounces inside smoke, fog and other volumes. 0 lights them once, from outside. | 7 |
+| **Transparency Depth** | The most see-through layers a ray passes, such as cut-out leaves or hair cards. Too low turns stacked layers black. | 8 |
+| **Total Bounces** | The most bounces of every kind together. 0 is automatic: the largest of the three depths above. | 0 |
 
 ### More
 
 | Name | What it does | Default |
 |---|---|---|
 | **Maximum Radiance** | Bounced light brighter than this is clamped, to stop fireflies. 0 is off. | 10 |
+| **Clamp Direct** | Light the camera sees directly brighter than this is clamped, to stop fireflies on shiny surfaces. 0 is off. | 0 |
+| **Minimum Samples** | Samples every pixel takes before **Noise Threshold** may stop it, so small bright details aren't missed. 0 lets the renderer pick. | 0 |
+| **Seed** | Which noise pattern renders. Change it to get different noise with the same settings. | 0 |
+| **Animate Seed** | Adds the frame number to the seed, so noise doesn't stick to the screen in animations. | Off |
+| **Time Limit** | Final renders (F9) stop after this many minutes and keep what they have. 0 is no limit. The Preview has its own **Max Render Time**. | 0 min |
+
+## Common tasks
+
+### Stop noise crawling in an animation
+1. Under **More**, turn **Animate Seed** on.
+
+### Fix black leaves on a tree
+1. Under **Ray Depth**, raise **Transparency Depth** until the leaves light up.
 
 With a kit's renderer chosen, the rows only Cycles reads are greyed.
 

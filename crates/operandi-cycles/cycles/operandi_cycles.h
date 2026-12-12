@@ -59,8 +59,10 @@ extern "C" {
 /* v34 (viewport quality): OcSettings.texture_size_limit caps uploaded images. */
 /* v35 (Antialiasing Filter, RS-S05): OcSettings.pixel_filter and
  * filter_width at its end. Before, Cycles' own 1 px Box was used. */
-#define OC_ABI_VERSION 35
+#define OC_ABI_VERSION 36
 
+/* v36 (Cycles-only Render item rows, RS-C list): OcSettings
+ * max_volume_bounces through guiding_training_samples. */
 /* OcSettings.use_gpu: which device renders. */
 enum {
   /* The processor. */
@@ -714,6 +716,24 @@ typedef struct OcSettings {
    * OC_FILTER_*, and its width in pixels (0 = 1.5). */
   uint32_t pixel_filter;
   float filter_width;
+  /* Cycles-only Render item rows (RS-C list). Volume bounce limit (-1 keeps
+   * Cycles' default); adaptive sampling's minimum samples (0 = Cycles
+   * picks); the noise seed; the direct light clamp (0 = off). */
+  int32_t max_volume_bounces;
+  uint32_t min_samples;
+  uint32_t seed;
+  float sample_clamp_direct;
+  /* 1 = light tree on; lights dimmer than light_threshold are skipped
+   * (0 = off); filter_glossy blurs sharp glossy bounces (0 = off). */
+  uint32_t light_tree;
+  float light_threshold;
+  float filter_glossy;
+  /* Path guiding (CPU devices only): on, surface, volume, and training
+   * samples (0 = Cycles' default). */
+  uint32_t path_guiding;
+  uint32_t surface_guiding;
+  uint32_t volume_guiding;
+  uint32_t guiding_training_samples;
 } OcSettings;
 
 /* OcSettings.pixel_filter, in Cycles' FilterType order. */

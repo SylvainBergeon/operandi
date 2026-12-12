@@ -2169,8 +2169,10 @@ impl LightPaths {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rays {
     /// Diffuse, glossy (Reflection) and transmission (Refraction) depth.
-    /// Transparent bounces follow Refraction Depth.
     pub depths: [u32; 3],
+    /// Volume Depth and Transparency Depth (RS-C11, RS-C12).
+    pub volume_depth: u32,
+    pub transparent_depth: u32,
     /// The total bounce limit.
     pub max_bounces: u32,
     /// Maximum Radiance: Cycles' indirect sample clamp; 0 is off.
@@ -2183,6 +2185,19 @@ pub struct Rays {
     /// The Antialiasing Filter (RS-S05) as Cycles' filter code (0 Box,
     /// 1 Gaussian, 2 Blackman-Harris) and its width in pixels.
     pub pixel_filter: (u32, f32),
+    /// Minimum Samples (RS-C02; 0 = Cycles picks) and the noise Seed
+    /// (RS-C04; `Rays::for_scene` adds the frame for Animate Seed).
+    pub min_samples: u32,
+    pub seed: u32,
+    /// Clamp Direct (RS-C14): Cycles' direct sample clamp; 0 is off.
+    pub clamp_direct: f32,
+    /// Light Tree and Light Threshold (RS-C07, RS-C08).
+    pub light_tree: bool,
+    pub light_threshold: f32,
+    /// Filter Glossy (RS-C15).
+    pub filter_glossy: f32,
+    /// Path Guiding (RS-C18, RS-C19): on, surface, volume; training samples.
+    pub guiding: ([bool; 3], u32),
 }
 
 impl Default for Rays {
@@ -2202,7 +2217,31 @@ impl Rays {
             caustics: [r.caustics.reflective(), r.caustics.refractive()],
             direct_caustics: r.direct_caustics.enabled,
             pixel_filter: (pixel_filter_code(r.pixel_filter), r.filter_width as f32),
+            volume_depth: r.cycles.volume_depth,
+            transparent_depth: r.cycles.transparency_depth,
+            min_samples: r.cycles.min_samples,
+            seed: r.cycles.seed,
+            clamp_direct: r.cycles.clamp_direct as f32,
+            light_tree: r.cycles.light_tree,
+            light_threshold: r.cycles.light_threshold as f32,
+            filter_glossy: r.cycles.filter_glossy as f32,
+            guiding: (
+                [
+                    r.cycles.path_guiding,
+                    r.cycles.surface_guiding,
+                    r.cycles.volume_guiding,
+                ],
+                r.cycles.training_samples,
+            ),
         }
+    }
+
+    /// A scene's Render item rows at its current frame: Animate Seed adds
+    /// the frame number to the seed (RS-C04).
+    pub fn for_scene(scene: &Scene) -> Self {
+        let mut rays = Self::from_render(&scene.render);
+        rays.seed = scene.render.cycles.seed_at(scene.time.current_frame());
+        rays
     }
 }
 
@@ -2536,7 +2575,9 @@ pub fn final_settings(
     // RI-Q05: the Final Color output's Denoising row.
     settings.denoise = scene.render_denoise();
     settings.adaptive_threshold = r.adaptive_threshold as f32;
-    settings.rays = Rays::from_render(r);
+    settings.rays = Rays::for_scene(scene);
+    // RS-C03: the final render's Time Limit (the Preview has its own).
+    settings.time_limit = r.cycles.time_limit_seconds() as f32;
     settings
 }
 
@@ -3906,7 +3947,9 @@ mod abi {
     /// v33: render-device notification before allocating.
     /// v34: per-session viewport texture size limit.
     /// v35: OcSettings.pixel_filter / filter_width (RS-S05).
-    pub const OC_ABI_VERSION: u32 = 35;
+    /// v36: OcSettings Cycles-only rows (volume depth, min samples, seed,
+    /// direct clamp, light tree / threshold, filter glossy, path guiding).
+    pub const OC_ABI_VERSION: u32 = 36;
 
     /// One shared struct: its name, its size here and its size in the library.
     pub struct StructSize {
@@ -4295,6 +4338,17 @@ mod ffi {
         lamps_only: u32,
         pixel_filter: u32,
         filter_width: f32,
+        max_volume_bounces: i32,
+        min_samples: u32,
+        seed: u32,
+        sample_clamp_direct: f32,
+        light_tree: u32,
+        light_threshold: f32,
+        filter_glossy: f32,
+        path_guiding: u32,
+        surface_guiding: u32,
+        volume_guiding: u32,
+        guiding_training_samples: u32,
     }
 
     /// Collects Cycles' Cryptomatte manifests (`manifest_user` is a
@@ -5173,7 +5227,7 @@ mod ffi {
             pass_count: pass_codes.len() as u32,
             ao_distance: s.ao_distance,
             max_bounces: s.rays.max_bounces as i32,
-            max_transparent_bounces: s.rays.depths[2] as i32,
+            max_transparent_bounces: s.rays.transparent_depth as i32,
             sample_clamp_indirect: s.rays.max_radiance,
             caustics_reflective: s.rays.caustics[0] as u32,
             caustics_refractive: s.rays.caustics[1] as u32,
@@ -5201,6 +5255,17 @@ mod ffi {
             lamps_only: s.lamps_only as u32,
             pixel_filter: s.rays.pixel_filter.0,
             filter_width: s.rays.pixel_filter.1,
+            max_volume_bounces: s.rays.volume_depth as i32,
+            min_samples: s.rays.min_samples,
+            seed: s.rays.seed,
+            sample_clamp_direct: s.rays.clamp_direct,
+            light_tree: s.rays.light_tree as u32,
+            light_threshold: s.rays.light_threshold,
+            filter_glossy: s.rays.filter_glossy,
+            path_guiding: s.rays.guiding.0[0] as u32,
+            surface_guiding: s.rays.guiding.0[1] as u32,
+            volume_guiding: s.rays.guiding.0[2] as u32,
+            guiding_training_samples: s.rays.guiding.1,
         }
     }
 
@@ -5829,6 +5894,31 @@ mod tests {
             ..RenderSettings::new_scene()
         };
         assert_eq!(Rays::from_render(&bh).pixel_filter, (2, 1.5));
+    }
+
+    #[test]
+    fn the_cycles_only_rows_reach_cycles() {
+        use operandi_core::render_settings::CyclesExtras;
+        let old = Rays::default();
+        assert_eq!((old.volume_depth, old.transparent_depth), (7, 8));
+        assert!(old.light_tree && !old.guiding.0[0]);
+        assert_eq!((old.filter_glossy, old.guiding.1), (1.0, 128));
+        let mut scene = operandi_core::Scene::default();
+        scene.render.cycles = CyclesExtras {
+            seed: 10,
+            animate_seed: true,
+            volume_depth: 3,
+            transparency_depth: 20,
+            clamp_direct: 2.0,
+            path_guiding: true,
+            ..Default::default()
+        };
+        let rays = Rays::for_scene(&scene);
+        let frame = scene.time.current_frame() as u32;
+        assert_eq!(rays.seed, 10 + frame);
+        assert_eq!((rays.volume_depth, rays.transparent_depth), (3, 20));
+        assert_eq!(rays.clamp_direct, 2.0);
+        assert!(rays.guiding.0[0]);
     }
 
     /// LM-01 / LM-04 scale a lamp; LP-22 names its light group.

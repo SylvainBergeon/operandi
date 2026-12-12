@@ -88,6 +88,7 @@ fn every_row_saves_and_reopens() {
         caustics: Caustics::RefractionOnly,
         direct_caustics: Default::default(),
         gi: Default::default(),
+        cycles: Default::default(),
         pixel_filter: Default::default(),
         filter_width: 1.5,
         preview_convergence: 0.5,
@@ -391,4 +392,49 @@ fn pixel_filter_saves_and_reopens() {
         };
         assert!(e.dispatch(Command::SetRenderSettings(s)).is_err());
     }
+}
+
+#[test]
+fn cycles_only_rows_save_and_reopen() {
+    use operandi_core::render_settings::CyclesExtras;
+    let mut e = new_scene();
+    let plain = persistence::encode(&e.scene).unwrap();
+    assert!(!String::from_utf8_lossy(&plain).contains("\"cycles\""));
+    let tuned = RenderSettings {
+        cycles: CyclesExtras {
+            min_samples: 16,
+            seed: 7,
+            animate_seed: true,
+            clamp_direct: 4.0,
+            time_limit: 2.5,
+            total_bounces: 3,
+            volume_depth: 2,
+            transparency_depth: 32,
+            light_tree: false,
+            light_threshold: 0.01,
+            filter_glossy: 0.5,
+            path_guiding: true,
+            surface_guiding: false,
+            volume_guiding: true,
+            training_samples: 64,
+        },
+        ..e.scene.render.clone()
+    };
+    e.dispatch(Command::SetRenderSettings(tuned.clone()))
+        .unwrap();
+    // Total Bounces, when set, caps every kind of bounce.
+    assert_eq!(e.scene.render.max_bounces(), 3);
+    let bytes = persistence::encode(&e.scene).unwrap();
+    assert_eq!(version(&bytes), 124);
+    assert_eq!(persistence::decode(&bytes).unwrap().render, tuned);
+    let err = persistence::decode(&as_version(&bytes, 123)).unwrap_err();
+    assert!(err.contains("version 124"), "{err}");
+    let bad = RenderSettings {
+        cycles: CyclesExtras {
+            training_samples: 0,
+            ..tuned.cycles.clone()
+        },
+        ..tuned
+    };
+    assert!(e.dispatch(Command::SetRenderSettings(bad)).is_err());
 }
