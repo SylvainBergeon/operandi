@@ -11511,7 +11511,7 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   Rotation nodes have no Rotation Order row (they turn in the item's). The Transform matrix and the item-type matrices are greyed
   placeholders; inherit rows are not listed (no inherit flags yet).
 - CHL-180..185 (provisional): Haul column assignments are scene data
-  (`Animation::hauls`, native v120, undoable). An assignment drag also
+  (`Animation::hauls`, native v121, undoable). An assignment drag also
   turns the Channel Haul tool on (C over a 3D view toggles it). OH-Q8:
   while Channel Haul is on, clicks in a 3D view don't select (UIC-78); an
   unassigned left or right press does nothing, an unassigned middle press

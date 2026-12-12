@@ -1,4 +1,4 @@
-//! The Channel Haul tool's app side (OmniHaul stage 1; CHL-183, CHL-185,
+//! The Channel Haul tool's app side (FreeHaul stage 1; CHL-183, CHL-185,
 //! CHL-213): its start command, its Tool Properties body, and the rows it
 //! lists.
 //!

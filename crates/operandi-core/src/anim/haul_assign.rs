@@ -1,7 +1,7 @@
 //! Haul column assignments (Channel Haul, CHL-181..184): which mouse button
 //! and direction drives each channel when Channel Haul is on. The scene
 //! keeps one explicit [`Slot`] per channel (`Animation::hauls`, saved as
-//! native version 120); a selected channel with none hauls with
+//! native version 121); a selected channel with none hauls with
 //! [`Slot::IMPLICIT`] and the implicit slot never overwrites an explicit
 //! one (CHL-183).
 //!

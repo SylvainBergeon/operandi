@@ -23,9 +23,9 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // main's 97 (stack rows), 99 (generators) and 100.
 const CURRENT_VERSION: u32 = HAUL_ASSIGNMENTS_VERSION;
 
-/// Version 120: Haul column assignments (Channel Haul, CHL-183;
+/// Version 121: Haul column assignments (Channel Haul, CHL-183;
 /// haul_assign.rs). A v119 build would forget them. Renumber at merge.
-const HAUL_ASSIGNMENTS_VERSION: u32 = 120;
+const HAUL_ASSIGNMENTS_VERSION: u32 = 121;
 
 fn has_haul_assignments(scene: &Scene) -> bool {
     !scene.animation.hauls.is_empty()

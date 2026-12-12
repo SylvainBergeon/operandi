@@ -386,7 +386,7 @@ pub struct Animation {
     pub locked: BTreeSet<ChannelKey>,
     /// CHL-183: explicit Haul column assignments, one mouse button and
     /// direction per channel (haul_assign.rs; saved as a list, native
-    /// v120). A channel with none hauls with `Slot::IMPLICIT` (CHL-181).
+    /// v121). A channel with none hauls with `Slot::IMPLICIT` (CHL-181).
     #[serde(
         default,
         skip_serializing_if = "BTreeMap::is_empty",

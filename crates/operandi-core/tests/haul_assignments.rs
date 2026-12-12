@@ -1,5 +1,5 @@
 //! Haul column assignments (Channel Haul, CHL-181..184): assign, clear,
-//! undo, save and reopen (native version 120 only when there are any),
+//! undo, save and reopen (native version 121 only when there are any),
 //! clean-up on item and user channel delete, rename and duplicate, and the
 //! channels Channel Haul would haul now.
 use operandi_core::animation::ChannelKey;
@@ -96,7 +96,7 @@ fn no_change_makes_no_step_and_bad_input_is_refused() {
 fn assignments_save_as_version_120_only_when_present() {
     let (mut e, a, _) = two_items();
     let plain = String::from_utf8(persistence::encode(&e.scene).unwrap()).unwrap();
-    assert!(!plain.contains("\"version\": 120"), "no hauls, old version");
+    assert!(!plain.contains("\"version\": 121"), "no hauls, old version");
     ok(
         &mut e,
         &format!("operandi.channel.haulAssign channels:{a}:rot.Y button:middle axis:up"),
@@ -105,7 +105,7 @@ fn assignments_save_as_version_120_only_when_present() {
     assert!(
         String::from_utf8(bytes.clone())
             .unwrap()
-            .contains("\"version\": 120")
+            .contains("\"version\": 121")
     );
     let back = persistence::decode(&bytes).unwrap();
     assert_eq!(back.animation.hauls, e.scene.animation.hauls);
@@ -117,7 +117,7 @@ fn assignments_save_as_version_120_only_when_present() {
     // Clearing goes back to the older version.
     ok(&mut e, &format!("operandi.channel.haulClear items:{a}"));
     let cleared = String::from_utf8(persistence::encode(&e.scene).unwrap()).unwrap();
-    assert!(!cleared.contains("\"version\": 120"));
+    assert!(!cleared.contains("\"version\": 121"));
 }
 
 #[test]

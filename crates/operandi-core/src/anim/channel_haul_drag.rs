@@ -1,4 +1,4 @@
-//! Channel Haul's drag (OmniHaul stage 1): one drag is one transaction
+//! Channel Haul's drag (FreeHaul stage 1): one drag is one transaction
 //! (UIC-53: one drag, one undo step). The tool's slot is
 //! `tools/channel_haul_session.rs`; the drag lives here, in
 //! `AnimSession::channel_haul_drag`, beside the channel selection it reads.

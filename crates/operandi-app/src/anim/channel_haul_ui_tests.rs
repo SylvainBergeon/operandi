@@ -1,5 +1,5 @@
 //! The Haul column's scene-backed assignments and the Channel Haul tool
-//! slot (OmniHaul stage 1): assign runs the command and turns the tool on,
+//! slot (FreeHaul stage 1): assign runs the command and turns the tool on,
 //! Clear This / Clear All, the mixed and implicit marks, C and Q, and the
 //! Tool Properties rows.
 use crate::anim::channel_haul_ui::slot_text;

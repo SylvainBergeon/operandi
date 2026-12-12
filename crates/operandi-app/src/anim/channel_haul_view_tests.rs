@@ -1,4 +1,4 @@
-//! Channel Haul in a 3D view (OmniHaul stage 1c): a left drag moves the
+//! Channel Haul in a 3D view (FreeHaul stage 1c): a left drag moves the
 //! selected channels and is one undo step, focus loss cancels it, an
 //! unassigned click selects nothing, Shift is 10 times faster, an
 //! unassigned middle press keeps the view's own gestures, and the overlay

@@ -48,7 +48,7 @@ time; it never writes the rest value. The rig code in
 - Spec IDs: TK-xx (time and keys), TL-xx (timeline), GE-xx (graph editor),
   CP-xx (channel panel). Grep the ID to find the code and its test.
 
-- `haul_assign.rs`: Haul column assignments (`Animation::hauls`, native v120),
+- `haul_assign.rs`: Haul column assignments (`Animation::hauls`, native v121),
   `operandi.channel.haulAssign` / `haulClear`, clean-up on delete, rename and
   duplicate, and `haul_targets` (what Channel Haul would change now). The tool's
   task slot is `tools/channel_haul_session.rs`; the drag transaction is

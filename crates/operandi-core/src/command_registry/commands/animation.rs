@@ -395,7 +395,7 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.channel.haulClear items:5,7"),
-    script("operandi.channel.setValues", Items, "Channel Haul's commit (OmniHaul): sets many number channels, each to its own value, as one undo step.")
+    script("operandi.channel.setValues", Items, "Channel Haul's commit (FreeHaul): sets many number channels, each to its own value, as one undo step.")
         .on_editor(
             "Set number channels to the given values, one per channel in order, as one undo step (Channel Haul); none when every value is already there. A locked, driven or locked-item channel refuses the whole command. time: is where Auto Key puts keys.",
             &[

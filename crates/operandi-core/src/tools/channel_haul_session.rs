@@ -1,4 +1,4 @@
-//! The open Channel Haul tool (OmniHaul stage 1; CHL-185, CHL-213): while
+//! The open Channel Haul tool (FreeHaul stage 1; CHL-185, CHL-213): while
 //! it is on, a drag in a 3D view with a channel's assigned mouse button
 //! and direction changes the channels `haul_assign::haul_targets` names.
 //!

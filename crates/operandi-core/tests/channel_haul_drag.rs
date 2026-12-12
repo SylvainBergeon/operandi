@@ -1,4 +1,4 @@
-//! Channel Haul's drag (OmniHaul stage 1): `operandi.channel.setValues`
+//! Channel Haul's drag (FreeHaul stage 1): `operandi.channel.setValues`
 //! is one undo step through the single-edit checks, and a drag previews
 //! with no history at all, records ONE line on release, nothing when the
 //! values end where they started, and leaves the scene and history as

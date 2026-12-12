@@ -217,7 +217,7 @@ pub(crate) fn shown_items(rows: &[RowFor]) -> BTreeSet<u64> {
 
 impl Operandi {
     /// Does what a Haul cell asked (CHL-183, 184); answers the command
-    /// lines to run, each action as one undo step (OmniHaul stage 1).
+    /// lines to run, each action as one undo step (FreeHaul stage 1).
     pub(crate) fn channels_list_haul(&mut self, keys: &[ChannelKey], ask: HaulAsk) -> Vec<String> {
         let list = keys
             .iter()

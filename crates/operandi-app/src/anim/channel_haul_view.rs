@@ -1,4 +1,4 @@
-//! Channel Haul in a 3D view (OmniHaul stage 1c): presses, drags and
+//! Channel Haul in a 3D view (FreeHaul stage 1c): presses, drags and
 //! releases while the tool is on, and the overlay naming what a drag
 //! changes. The drag itself is a core transaction
 //! (`channel_haul_session.rs`): preview with no history, ONE

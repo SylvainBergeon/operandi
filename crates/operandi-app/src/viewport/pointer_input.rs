@@ -76,7 +76,7 @@ impl Operandi {
             self.release_pointer();
         }
         self.wrap_cursor(ui, r, &mut events);
-        // OmniHaul: Channel Haul takes its own presses, moves and release.
+        // FreeHaul: Channel Haul takes its own presses, moves and release.
         self.channel_haul_take_events(ui, r, &mut events);
         let superseded = superseded_moves(&events);
         let pointer_down = ui.input(|i| i.pointer.any_down());

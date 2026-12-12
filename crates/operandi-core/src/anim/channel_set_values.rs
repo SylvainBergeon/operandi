@@ -1,4 +1,4 @@
-//! Batch channel edit (OmniHaul stage 1): `operandi.channel.setValues`
+//! Batch channel edit (FreeHaul stage 1): `operandi.channel.setValues`
 //! sets many number channels, each to its own value, as ONE undo step.
 //! Channel Haul records one of these when a drag ends, so a drag over a
 //! thousand channels is one command line and one checkpoint, never one
