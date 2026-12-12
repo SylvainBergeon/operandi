@@ -51,7 +51,12 @@ time; it never writes the rest value. The rig code in
 - `haul_assign.rs`: Haul column assignments (`Animation::hauls`, native v120),
   `operandi.channel.haulAssign` / `haulClear`, clean-up on delete, rename and
   duplicate, and `haul_targets` (what Channel Haul would change now). The tool's
-  task slot is `tools/channel_haul_session.rs`.
+  task slot and drag transaction are `tools/channel_haul_session.rs` (preview
+  with no history; release hands back ONE `operandi.channel.setValues` line;
+  any command, time change or document swap cancels a held drag first).
+- `channel_set_values.rs`: `operandi.channel.setValues`, many number channels
+  as one undo step, through the single-edit checks (`refusal`); also the
+  checked no-history write a drag previews with.
 
 ## See also
 

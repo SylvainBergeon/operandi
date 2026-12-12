@@ -1,4 +1,4 @@
-<!-- help-ids: Channel Haul, tool.set channel.haul, operandi.channel.haulAssign, operandi.channel.haulClear ; template: tool ; since: 0.1.0 -->
+<!-- help-ids: Channel Haul, tool.set channel.haul, operandi.channel.haulAssign, operandi.channel.haulClear, operandi.channel.setValues ; template: tool ; since: 0.1.0 -->
 # Channel Haul
 
 Channel Haul changes the selected channels when you drag in a 3D view, with the mouse button and direction you chose for each channel in the Channels panel.
@@ -7,13 +7,15 @@ Channel Haul changes the selected channels when you drag in a 3D view, with the 
 
 1. In the [Channels panel](../panels/channels.md), press a mouse button on a channel's **Haul** cell and drag sideways or up and down. That button and direction now belong to the channel, the channel is selected, and Channel Haul turns on.
 2. To turn the tool on or off without assigning, press **C** over a 3D view. **Q** and **Esc** turn it off, like any tool. Starting another tool also turns it off, and Channel Haul replaces the tool that was open.
-3. Drag in a 3D view with the assigned button and direction. The channels change as you drag.
-4. Hold **Shift** to change them ten times faster, or **Control** ten times slower. Press the key after the mouse button goes down.
-5. Release to finish. The whole drag is one undo step. **Esc** during a drag cancels it and puts the values back.
+3. Drag in a 3D view with the assigned button and direction. The channels change as you drag, and a box next to the pointer lists them with their values (the first six, then how many more).
+4. Hold **Shift** to change them ten times faster, or **Control** (**Option** on a Mac) ten times slower. Press the key after the mouse button goes down; the speed changes from then on, without a jump.
+5. Release to finish. The whole drag is one undo step, and a drag that ends where it started adds none. **Esc**, switching away from the window, changing the time or running a command during a drag cancels it and puts the values back.
 
 A channel you did not assign anything to uses the left button, sideways. A choice you made stays with the channel: it is saved with the scene, comes back when you select the item again, and a plain selection never overwrites it.
 
-While the tool is on, clicks in a 3D view do not select. Turn it off to pick things again.
+While the tool is on, clicks in a 3D view do not select, and a left or right button with nothing assigned does nothing. The middle button keeps its usual view gestures unless a channel uses it. Navigation works as always. Turn the tool off to pick things again.
+
+Locked channels, channels driven by a rig and channels of locked items are left out of a drag.
 
 ## Which channels change
 

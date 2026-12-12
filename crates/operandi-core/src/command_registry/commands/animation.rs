@@ -395,6 +395,19 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.channel.haulClear items:5,7"),
+    script("operandi.channel.setValues", Items, "Channel Haul's commit (OmniHaul): sets many number channels, each to its own value, as one undo step.")
+        .on_editor(
+            "Set number channels to the given values, one per channel in order, as one undo step (Channel Haul); none when every value is already there. A locked, driven or locked-item channel refuses the whole command. time: is where Auto Key puts keys.",
+            &[
+            jopt("channels", "string", "item:name,... (default the channel selection, UIC-119)."),
+            jreq("values", "string", "Numbers, comma separated, one per channel."),
+            jopt("time", "number", "Seconds: the key time keys land at (default the current key time)."),
+        ],
+            crate::anim::channel_set_values::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.channel.setValues channels:5:pos.X,5:rot.Y values:0.5,30"),
     script("operandi.channel.selectItems", Items, "Select Input Items / Select Output Items (CHL-91): selects the items that drive, or are driven by, the channels.")
         .on_editor(
             "Select the items that drive (direction:input) or are driven by (direction:output) the channels, from the rig's pieces and channel links.",

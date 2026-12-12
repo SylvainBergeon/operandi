@@ -157,6 +157,8 @@ mod chamfer_basic;
 mod chamfer_edit_clean_spec;
 #[path = "channel_copy_paste.rs"]
 mod channel_copy_paste;
+#[path = "channel_haul_drag.rs"]
+mod channel_haul_drag;
 #[path = "channel_lock.rs"]
 mod channel_lock;
 #[path = "channel_presets.rs"]

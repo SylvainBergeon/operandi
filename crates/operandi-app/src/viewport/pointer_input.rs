@@ -76,6 +76,7 @@ impl Operandi {
             self.release_pointer();
         }
         self.wrap_cursor(ui, r, &mut events);
+        self.channel_haul_lost_release(ui);
         let superseded = superseded_moves(&events);
         let pointer_down = ui.input(|i| i.pointer.any_down());
         for (index, event) in events.into_iter().enumerate() {
@@ -94,6 +95,23 @@ impl Operandi {
                             .navigation
                             .as_ref()
                             .is_some_and(|g| latest_position_only(&g.kind)) => {}
+                // OmniHaul: Channel Haul's own presses, moves and release.
+                Event::PointerButton {
+                    pos,
+                    button,
+                    pressed: true,
+                    modifiers,
+                } if r.contains(pos) && self.channel_haul_takes_press(button, modifiers) => {
+                    self.channel_haul_press_view(pos, button);
+                }
+                Event::PointerMoved(pos) if self.editor.channel_haul_button().is_some() => {
+                    self.channel_haul_motion_view(ui, pos);
+                }
+                Event::PointerButton {
+                    button,
+                    pressed: false,
+                    ..
+                } if self.channel_haul_owns_release(button) => self.channel_haul_release_view(),
                 // Alt+Shift+middle-click: the default field of view (view_fov.rs).
                 Event::PointerButton {
                     pos,
@@ -159,6 +177,7 @@ impl Operandi {
                 // Losing focus still ends it, below.
                 Event::PointerGone if pointer_down => {}
                 Event::WindowFocused(false) | Event::PointerGone => {
+                    self.editor.cancel_channel_haul_drag();
                     self.cancel_drop();
                     // An abandoned Command-press must not open the menu later.
                     self.modeling_menu_pressed = false;
