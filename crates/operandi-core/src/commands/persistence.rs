@@ -40,13 +40,24 @@ fn has_pixel_filter_rows(scene: &Scene) -> bool {
 }
 
 /// Version 122: the Render item's Global Illumination rows (ambient,
-/// indirect; global_illumination.rs). A v119
-/// build would refuse the unknown `gi` field. (120 and 121 are taken by
-/// the bug batch #1173 and Channel Haul #1172.)
+/// indirect; global_illumination.rs). Older builds would refuse the
+/// unknown `gi` field. (121 is taken by Channel Haul #1172.)
 const GI_TAB_VERSION: u32 = 122;
 
 fn has_gi_tab_rows(scene: &Scene) -> bool {
     !scene.render.gi.is_default()
+}
+
+/// Version 120: a Surface or Curve Generator with Max Points (#1168,
+/// generator.rs). A v119 build would refuse the unknown field.
+const GENERATOR_LIMIT_VERSION: u32 = 120;
+
+fn has_generator_limits(scene: &Scene) -> bool {
+    scene
+        .items
+        .iter()
+        .filter_map(|item| item.generator.as_deref())
+        .any(|g| g.max_points != 0)
 }
 
 /// Version 119: an item's transform stack with added Position, Rotation
@@ -1378,10 +1389,11 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 25] = [
+    let checks: [(VersionCheck, u32); 26] = [
         (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION),
         (has_pixel_filter_rows, PIXEL_FILTER_VERSION),
         (has_gi_tab_rows, GI_TAB_VERSION),
+        (has_generator_limits, GENERATOR_LIMIT_VERSION),
         (has_transform_stack, TRANSFORM_STACK_VERSION),
         (has_locked_channels, CHANNEL_LOCK_VERSION),
         (has_liquid_quality_settings, LIQUID_QUALITY_VERSION),
@@ -2156,6 +2168,11 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 /// (versions 52, 55 and 76 onwards; decode_document checks the rest).
 fn check_newer_features(doc: &Document) -> Result<()> {
     check_newer_render_rows(doc)?;
+    if doc.version < GENERATOR_LIMIT_VERSION && has_generator_limits(&doc.scene) {
+        return Err(format!(
+            "Generator Max Points require native version {GENERATOR_LIMIT_VERSION}"
+        ));
+    }
     if doc.version < TRANSFORM_STACK_VERSION && has_transform_stack(&doc.scene) {
         return Err(format!(
             "Transform stacks require native version {TRANSFORM_STACK_VERSION}"
