@@ -77,7 +77,9 @@ impl AutoAxis {
 pub fn turn_main(basis: DMat3, main: usize, toward: DVec3) -> Option<DMat3> {
     let want = (-toward).try_normalize()?;
     let have = basis.col(main).try_normalize()?;
-    Some(orthonormal(DMat3::from_quat(DQuat::from_rotation_arc(have, want)) * basis))
+    Some(orthonormal(
+        DMat3::from_quat(DQuat::from_rotation_arc(have, want)) * basis,
+    ))
 }
 
 /// AAX-11: `basis` spun about its main axis so axis `axis` points at
@@ -88,7 +90,9 @@ pub fn spin_about_main(basis: DMat3, main: usize, axis: usize, toward: DVec3) ->
     let want = (toward - m * toward.dot(m)).try_normalize()?;
     let have = basis.col(axis).try_normalize()?;
     let angle = have.cross(want).dot(m).atan2(have.dot(want));
-    Some(orthonormal(DMat3::from_quat(DQuat::from_axis_angle(m, angle)) * basis))
+    Some(orthonormal(
+        DMat3::from_quat(DQuat::from_axis_angle(m, angle)) * basis,
+    ))
 }
 
 /// The nearest right-handed square frame to `b` (keeps X, then Y).
