@@ -93,7 +93,6 @@
 253 crates/operandi-core/src/cable/cable_bundle.rs expand
 215 crates/operandi-core/src/cable/cable_sim_bake.rs bake
 333 crates/operandi-core/src/cable/cable_topology.rs plan
-157 crates/operandi-core/src/commands/clipboard.rs subset
 187 crates/operandi-core/src/commands/command_line.rs batch2_falloff_args
 252 crates/operandi-core/src/commands/command_line.rs parse_sculpt
 164 crates/operandi-core/src/commands/command_line.rs parse_vertex
