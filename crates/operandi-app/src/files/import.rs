@@ -140,8 +140,11 @@ impl Operandi {
             return;
         }
         // RI-05: a scene made from a file starts with new-scene render
-        // settings.
-        ready.candidate.scene.use_new_scene_render_settings();
+        // settings, unless the importer already set them from the file
+        // (LXO: frame size, Settings and GI rows).
+        if ready.candidate.scene.render.is_default() {
+            ready.candidate.scene.use_new_scene_render_settings();
+        }
         item_mode_after_import(&mut ready.candidate.scene);
         self.import_message = Some(ready.candidate.report.summary());
         self.make_room_for_document();
