@@ -6,7 +6,9 @@
 //! Homes: Settings ▸ Ray Depth (Volume Depth, Transparency Depth, Total
 //! Bounces), Settings ▸ More (Minimum Samples, Seed, Animate Seed, Clamp
 //! Direct, Time Limit), Global Illumination ▸ Lights (Light Tree, Light
-//! Threshold), ▸ Caustics (Filter Glossy) and ▸ Path Guiding.
+//! Threshold), ▸ Caustics (Filter Glossy) and ▸ Path Guiding; Frame
+//! (Transparent Background), Settings ▸ Volumes and the Performance tab
+//! (Tiling, Tile Size, Texture Size Limit).
 //!
 //! `Default` is what a scene saved before these rows rendered with
 //! (Cycles' own values), except Transparency Depth: it used to follow
@@ -31,6 +33,17 @@ pub const MAX_FILTER_GLOSSY: f64 = 10.0;
 pub const MAX_LIGHT_THRESHOLD: f64 = 1.0;
 /// Cycles' path guiding training samples default.
 pub const DEFAULT_TRAINING_SAMPLES: u32 = 128;
+/// Cycles' volume step rate default, and the most the row takes.
+pub const DEFAULT_VOLUME_STEP_RATE: f64 = 1.0;
+pub const VOLUME_STEP_RATE_RANGE: std::ops::RangeInclusive<f64> = 0.01..=100.0;
+/// Cycles' cap on steps through one volume, and the most the row takes.
+pub const DEFAULT_MAX_VOLUME_STEPS: u32 = 1024;
+pub const MAX_VOLUME_STEPS: u32 = 100_000;
+/// Cycles' tile size default (pixels per side) and the row's range.
+pub const DEFAULT_TILE_SIZE: u32 = 2048;
+pub const TILE_SIZE_RANGE: std::ops::RangeInclusive<u32> = 8..=16_384;
+/// Most Texture Size Limit takes, pixels.
+pub const MAX_TEXTURE_LIMIT: u32 = 16_384;
 
 /// The Cycles-only rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -69,6 +82,20 @@ pub struct CyclesExtras {
     pub surface_guiding: bool,
     pub volume_guiding: bool,
     pub training_samples: u32,
+    /// RS-C27 Transparent Background (Frame tab): the environment still
+    /// lights the scene but shows as alpha 0 in final renders.
+    pub transparent_background: bool,
+    /// RS-C44, RS-C45 (Settings ▸ Volumes): step size multiplier through
+    /// smoke and fog, and the most steps through one volume.
+    pub volume_step_rate: f64,
+    pub max_volume_steps: u32,
+    /// RS-C54 (Performance tab, Jason 2026-12-12): render big frames in
+    /// tiles of this many pixels a side, to save memory.
+    pub use_tiling: bool,
+    pub tile_size: u32,
+    /// RS-C56 (Performance tab): final renders shrink images bigger than
+    /// this many pixels a side; 0 keeps full size.
+    pub texture_limit: u32,
 }
 
 impl Default for CyclesExtras {
@@ -89,6 +116,12 @@ impl Default for CyclesExtras {
             surface_guiding: true,
             volume_guiding: true,
             training_samples: DEFAULT_TRAINING_SAMPLES,
+            transparent_background: false,
+            volume_step_rate: DEFAULT_VOLUME_STEP_RATE,
+            max_volume_steps: DEFAULT_MAX_VOLUME_STEPS,
+            use_tiling: true,
+            tile_size: DEFAULT_TILE_SIZE,
+            texture_limit: 0,
         }
     }
 }
@@ -96,6 +129,27 @@ impl Default for CyclesExtras {
 impl CyclesExtras {
     pub fn is_default(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// Whether a stage 3 row (native version 125) leaves its default:
+    /// Transparent Background, the Volumes rows and the Performance tab.
+    pub fn has_stage3_rows(&self) -> bool {
+        let d = Self::default();
+        (
+            self.transparent_background,
+            self.volume_step_rate,
+            self.max_volume_steps,
+            self.use_tiling,
+            self.tile_size,
+            self.texture_limit,
+        ) != (
+            d.transparent_background,
+            d.volume_step_rate,
+            d.max_volume_steps,
+            d.use_tiling,
+            d.tile_size,
+            d.texture_limit,
+        )
     }
 
     /// The seed Cycles renders `frame` with.
@@ -115,7 +169,21 @@ impl CyclesExtras {
     pub fn validate(&self) -> crate::Result<()> {
         let in_range = |v: f64, hi: f64| v.is_finite() && (0.0..=hi).contains(&v);
         let max_depth = crate::render_settings::MAX_DEPTH;
-        let checks: [(bool, String); 7] = [
+        let checks: [(bool, String); 10] = [
+            (
+                self.volume_step_rate.is_finite()
+                    && VOLUME_STEP_RATE_RANGE.contains(&self.volume_step_rate),
+                "Volume Step Rate must be 0.01 to 100".into(),
+            ),
+            (
+                (1..=MAX_VOLUME_STEPS).contains(&self.max_volume_steps)
+                    && TILE_SIZE_RANGE.contains(&self.tile_size),
+                format!("Max Volume Steps must be 1 to {MAX_VOLUME_STEPS}, Tile Size 8 to 16384"),
+            ),
+            (
+                self.texture_limit <= MAX_TEXTURE_LIMIT,
+                format!("Texture Size Limit must be 0 to {MAX_TEXTURE_LIMIT}"),
+            ),
             (
                 self.min_samples <= MAX_EXTRA_SAMPLES,
                 format!("Minimum Samples must be 0 to {MAX_EXTRA_SAMPLES}"),
@@ -195,6 +263,14 @@ mod tests {
             },
             CyclesExtras {
                 time_limit: -1.0,
+                ..Default::default()
+            },
+            CyclesExtras {
+                tile_size: 4,
+                ..Default::default()
+            },
+            CyclesExtras {
+                volume_step_rate: 0.0,
                 ..Default::default()
             },
         ] {

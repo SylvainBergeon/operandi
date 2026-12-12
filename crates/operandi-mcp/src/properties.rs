@@ -518,7 +518,7 @@ pub const RENDER_FIELDS: &[(&str, &str)] = &[
     ),
     (
         "cycles",
-        "Cycles-only rows, an object; set any of: min_samples, seed, animate_seed, clamp_direct, time_limit (final render minutes), total_bounces (0 = automatic), volume_depth (7), transparency_depth (8), light_tree (true), light_threshold, filter_glossy (1), path_guiding, surface_guiding, volume_guiding, training_samples (128)",
+        "Cycles-only rows, an object; set any of: min_samples, seed, animate_seed, clamp_direct, time_limit (final render minutes), total_bounces (0 = automatic), volume_depth (7), transparency_depth (8), light_tree (true), light_threshold, filter_glossy (1), path_guiding, surface_guiding, volume_guiding, training_samples (128), transparent_background, volume_step_rate (1), max_volume_steps (1024), use_tiling (true), tile_size (2048), texture_limit (0 = full size)",
     ),
     (
         "exposure",

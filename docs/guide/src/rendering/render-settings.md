@@ -27,6 +27,15 @@ Click **Render** at the top of the Shader Tree, then click **Settings** in the P
 | **Transparency Depth** | The most see-through layers a ray passes, such as cut-out leaves or hair cards. Too low turns stacked layers black. | 8 |
 | **Total Bounces** | The most bounces of every kind together. 0 is automatic: the largest of the three depths above. | 0 |
 
+### Volumes
+
+Folded at first.
+
+| Name | What it does | Default |
+|---|---|---|
+| **Step Rate** | How big each step through smoke and fog is. Higher is faster and coarser. | 1 |
+| **Max Steps** | The most steps a ray takes through one volume. Raise it if big volumes look cut off. | 1024 |
+
 ### More
 
 | Name | What it does | Default |
@@ -38,7 +47,22 @@ Click **Render** at the top of the Shader Tree, then click **Settings** in the P
 | **Animate Seed** | Adds the frame number to the seed, so noise doesn't stick to the screen in animations. | Off |
 | **Time Limit** | Final renders (F9) stop after this many minutes and keep what they have. 0 is no limit. The Preview has its own **Max Render Time**. | 0 min |
 
+## Other tabs
+
+The **Frame** tab's **Frame Options** has **Transparent Background**: the environment still lights the scene, but final renders show it as see-through, for putting the picture over another. Default off.
+
+The **Performance** tab holds rows that change how fast a render runs and how much memory it takes, not how it looks:
+
+| Name | What it does | Default |
+|---|---|---|
+| **Use Tiling** | Renders big pictures a piece at a time, which needs much less memory. | On |
+| **Tile Size** | Width and height of each piece, in pixels. Smaller saves memory, bigger is faster. Greyed while **Use Tiling** is off. | 2048 px |
+| **Texture Size Limit** | Final renders shrink images bigger than this many pixels a side, to save memory. 0 keeps full size. | 0 |
+
 ## Common tasks
+
+### Render a picture with a see-through background
+1. Click the **Frame** tab and turn on **Transparent Background**.
 
 ### Stop noise crawling in an animation
 1. Under **More**, turn **Animate Seed** on.

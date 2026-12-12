@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 
 pub use crate::render::cycles_extras::{
     CyclesExtras, MAX_CLAMP_DIRECT, MAX_EXTRA_SAMPLES, MAX_FILTER_GLOSSY, MAX_FINAL_MINUTES,
-    MAX_LIGHT_THRESHOLD,
+    MAX_LIGHT_THRESHOLD, MAX_TEXTURE_LIMIT, MAX_VOLUME_STEPS, TILE_SIZE_RANGE,
+    VOLUME_STEP_RATE_RANGE,
 };
 pub use crate::render::global_illumination::{GlobalIllumination, MAX_AMBIENT_INTENSITY};
 

@@ -12,7 +12,8 @@ use crate::unavailable::Gate;
 use crate::*;
 use operandi_core::render_settings::{
     MAX_CLAMP_DIRECT, MAX_DEPTH, MAX_EXTRA_SAMPLES, MAX_FILTER_GLOSSY, MAX_FINAL_MINUTES,
-    MAX_LIGHT_THRESHOLD, RenderSettings,
+    MAX_LIGHT_THRESHOLD, MAX_TEXTURE_LIMIT, MAX_VOLUME_STEPS, RenderSettings, TILE_SIZE_RANGE,
+    VOLUME_STEP_RATE_RANGE,
 };
 
 /// Settings ▸ Ray Depth, after the three reference depths: Volume Depth,
@@ -213,5 +214,106 @@ pub(crate) fn path_guiding_section(
                 "Samples spent learning where light comes from before guiding",
             ));
         });
+    });
+}
+
+/// Frame ▸ Frame Options: Transparent Background (RS-C27). Only Cycles
+/// reads it; with a kit's renderer it greys (UIC-92).
+pub(crate) fn transparent_background_row(
+    ui: &mut Ui,
+    s: &mut RenderSettings,
+    defaults: &RenderSettings,
+    note: &mut impl FnMut(Response),
+) {
+    let cycles_only =
+        crate::unavailable::unless(!s.uses_kit_renderer(), crate::render_item_ui::CYCLES_ONLY);
+    ui.gated_ui(cycles_only, |ui| {
+        note(check_d(
+            ui,
+            "Transparent Background",
+            &mut s.cycles.transparent_background,
+            defaults.cycles.transparent_background,
+            "The environment still lights the scene, but final renders show it as \
+             see-through, for putting the picture over another",
+        ));
+    });
+}
+
+/// Settings ▸ Volumes, folded (RS-C44, RS-C45): how finely rays step
+/// through smoke and fog.
+pub(crate) fn volumes_section(
+    ui: &mut Ui,
+    s: &mut RenderSettings,
+    defaults: &RenderSettings,
+    note: &mut impl FnMut(Response),
+) {
+    let (c, d) = (&mut s.cycles, &defaults.cycles);
+    section(ui, "Volumes", true, |ui| {
+        note(number_d(
+            ui,
+            "Step Rate",
+            &mut c.volume_step_rate,
+            d.volume_step_rate,
+            Unit::Scalar,
+            VOLUME_STEP_RATE_RANGE,
+            "How big each step through smoke and fog is. Higher is faster and \
+             coarser",
+        ));
+        note(number_d(
+            ui,
+            "Max Steps",
+            &mut c.max_volume_steps,
+            d.max_volume_steps,
+            Unit::Count,
+            1..=MAX_VOLUME_STEPS,
+            "Most steps a ray takes through one volume. Raise it if big volumes \
+             look cut off",
+        ));
+    });
+}
+
+/// The Performance tab (RS-C54, RS-C56; Jason 2026-12-12): speed and
+/// memory rows that change how a render runs, not how it looks. The
+/// built scene already stays loaded between renders (RS-C55), so there is
+/// no Persistent Data row.
+pub(crate) fn performance_tab(
+    ui: &mut Ui,
+    s: &mut RenderSettings,
+    defaults: &RenderSettings,
+    note: &mut impl FnMut(Response),
+) {
+    let (c, d) = (&mut s.cycles, &defaults.cycles);
+    section(ui, "Memory", false, |ui| {
+        note(check_d(
+            ui,
+            "Use Tiling",
+            &mut c.use_tiling,
+            d.use_tiling,
+            "Renders big pictures a piece at a time, which needs much less memory. \
+             Off can be a little faster when memory allows",
+        ));
+        let off = crate::unavailable::unless(c.use_tiling, "Use Tiling is off");
+        ui.gated_ui(off, |ui| {
+            note(number_d(
+                ui,
+                "Tile Size",
+                &mut c.tile_size,
+                d.tile_size,
+                Unit::Suffix(" px"),
+                TILE_SIZE_RANGE,
+                "Width and height of each piece. Smaller saves memory, bigger is \
+                 faster",
+            ));
+        });
+        note(number_d(
+            ui,
+            "Texture Size Limit",
+            &mut c.texture_limit,
+            d.texture_limit,
+            Unit::Suffix(" px"),
+            0..=MAX_TEXTURE_LIMIT,
+            "Final renders shrink images bigger than this many pixels a side, to \
+             save memory. 0 keeps full size",
+        ));
     });
 }
