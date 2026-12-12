@@ -27,6 +27,25 @@ Click **Render** at the top of the Shader Tree, then click **Global Illumination
 |---|---|---|
 | **Direct Caustics** | Lights focused by glass and liquids throw bright patterns on what they land on. Each light's **Affect Caustics** sets its share. Raise **Maximum Quality** for cleaner caustics. | Off |
 | **Indirect Caustics** | Whether bounced light focused by mirrors and glass is traced, such as the sky seen through a glass. **None** is faster and cleaner, less real. | Refraction Only |
+| **Filter Glossy** | Blurs very sharp glossy bounces after the first, which removes most caustic noise. 0 keeps them sharp and noisy. | 1 |
+
+### Lights
+
+| Name | What it does | Default |
+|---|---|---|
+| **Light Tree** | Samples each light by how much it matters where it lands. Much cleaner with many lights. | On |
+| **Light Threshold** | Lights dimmer than this where they land are skipped, which is faster with many weak lights. 0 is off. | 0 |
+
+### Path Guiding
+
+Folded at first. Path guiding works on processor (CPU) renders only; graphics card renders ignore it.
+
+| Name | What it does | Default |
+|---|---|---|
+| **Enable** | Learns where light comes from and aims bounces there. A big help for light coming through small openings, like a room lit through a window. | Off |
+| **Surface Guiding** | Guide bounces off surfaces. Greyed while **Enable** is off. | On |
+| **Volume Guiding** | Guide bounces inside smoke and fog. Greyed while **Enable** is off. | On |
+| **Training Samples** | Samples spent learning where light comes from before guiding. Greyed while **Enable** is off. | 128 |
 
 Imported scene files can hold settings for an older kind of renderer (an irradiance cache, photon counts). Cycles traces every bounce itself, so those settings are skipped and listed in the import report.
 

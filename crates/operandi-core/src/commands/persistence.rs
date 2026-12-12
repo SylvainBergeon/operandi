@@ -21,7 +21,15 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = PIXEL_FILTER_VERSION;
+const CURRENT_VERSION: u32 = CYCLES_EXTRAS_VERSION;
+
+/// Version 124: the Render item's Cycles-only rows when they leave
+/// Cycles' defaults (cycles_extras.rs, RS-C list).
+const CYCLES_EXTRAS_VERSION: u32 = 124;
+
+fn has_cycles_extras_rows(scene: &Scene) -> bool {
+    !scene.render.cycles.is_default()
+}
 
 /// Version 123: the Render item's Antialiasing Filter and Filter Width
 /// when they leave Gaussian 1.5 px (RS-S05).
@@ -32,7 +40,7 @@ fn has_pixel_filter_rows(scene: &Scene) -> bool {
 }
 
 /// Version 122: the Render item's Global Illumination rows (ambient,
-/// indirect, environment and irradiance; global_illumination.rs). A v119
+/// indirect; global_illumination.rs). A v119
 /// build would refuse the unknown `gi` field. (120 and 121 are taken by
 /// the bug batch #1173 and Channel Haul #1172.)
 const GI_TAB_VERSION: u32 = 122;
@@ -1370,7 +1378,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 24] = [
+    let checks: [(VersionCheck, u32); 25] = [
+        (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION),
         (has_pixel_filter_rows, PIXEL_FILTER_VERSION),
         (has_gi_tab_rows, GI_TAB_VERSION),
         (has_transform_stack, TRANSFORM_STACK_VERSION),
@@ -2123,19 +2132,30 @@ fn settle_document(
     Ok((scene, doc.preset))
 }
 
+/// `check_newer_features` for the Render item's rows (versions 122 to 124).
+fn check_newer_render_rows(doc: &Document) -> Result<()> {
+    let rows: [(VersionCheck, u32, &str); 3] = [
+        (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION, "Cycles rows"),
+        (
+            has_pixel_filter_rows,
+            PIXEL_FILTER_VERSION,
+            "Antialiasing Filter rows",
+        ),
+        (has_gi_tab_rows, GI_TAB_VERSION, "Global Illumination rows"),
+    ];
+    match rows
+        .into_iter()
+        .find(|(has, version, _)| doc.version < *version && has(&doc.scene))
+    {
+        Some((_, version, what)) => Err(format!("{what} require native version {version}")),
+        None => Ok(()),
+    }
+}
+
 /// Refuses a file that says it is older than the features it holds
 /// (versions 52, 55 and 76 onwards; decode_document checks the rest).
 fn check_newer_features(doc: &Document) -> Result<()> {
-    if doc.version < PIXEL_FILTER_VERSION && has_pixel_filter_rows(&doc.scene) {
-        return Err(format!(
-            "Antialiasing Filter rows require native version {PIXEL_FILTER_VERSION}"
-        ));
-    }
-    if doc.version < GI_TAB_VERSION && has_gi_tab_rows(&doc.scene) {
-        return Err(format!(
-            "Global Illumination rows require native version {GI_TAB_VERSION}"
-        ));
-    }
+    check_newer_render_rows(doc)?;
     if doc.version < TRANSFORM_STACK_VERSION && has_transform_stack(&doc.scene) {
         return Err(format!(
             "Transform stacks require native version {TRANSFORM_STACK_VERSION}"

@@ -3738,7 +3738,22 @@ int render(OcSession &state,
       integrator->set_max_bounce(limit(s.max_bounces, "max_bounce"));
       integrator->set_transparent_max_bounce(
           limit(s.max_transparent_bounces, "transparent_max_bounce"));
+      integrator->set_max_volume_bounce(limit(s.max_volume_bounces, "max_volume_bounce"));
     }
+    /* RS-C list: the Render item's Cycles-only rows. Set every render so a
+     * kept session forgets an earlier render's values. */
+    integrator->set_adaptive_min_samples(int(s.min_samples));
+    integrator->set_seed(int(s.seed));
+    integrator->set_sample_clamp_direct(s.sample_clamp_direct > 0.0f ? s.sample_clamp_direct :
+                                                                       0.0f);
+    integrator->set_use_light_tree(s.light_tree != 0);
+    integrator->set_light_sampling_threshold(s.light_threshold > 0.0f ? s.light_threshold : 0.0f);
+    integrator->set_filter_glossy(s.filter_glossy > 0.0f ? s.filter_glossy : 0.0f);
+    integrator->set_use_guiding(s.path_guiding != 0);
+    integrator->set_use_surface_guiding(s.surface_guiding != 0);
+    integrator->set_use_volume_guiding(s.volume_guiding != 0);
+    integrator->set_guiding_training_samples(
+        s.guiding_training_samples > 0 ? int(s.guiding_training_samples) : 128);
     integrator->set_sample_clamp_indirect(s.sample_clamp_indirect > 0.0f ? s.sample_clamp_indirect
                                                                          : 0.0f);
     integrator->set_caustics_reflective(s.caustics_reflective != 0);

@@ -11,6 +11,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub use crate::render::cycles_extras::{
+    CyclesExtras, MAX_CLAMP_DIRECT, MAX_EXTRA_SAMPLES, MAX_FILTER_GLOSSY, MAX_FINAL_MINUTES,
+    MAX_LIGHT_THRESHOLD,
+};
 pub use crate::render::global_illumination::{GlobalIllumination, MAX_AMBIENT_INTENSITY};
 
 /// Samples an old scene without a samples row renders with (the
@@ -165,6 +169,10 @@ pub struct RenderSettings {
     /// out of files while they are the defaults.
     #[serde(skip_serializing_if = "GlobalIllumination::is_default")]
     pub gi: GlobalIllumination,
+    /// Rows only Cycles has (cycles_extras.rs, RS-C list). Native version
+    /// 124; left out of files while they are the defaults.
+    #[serde(skip_serializing_if = "CyclesExtras::is_default")]
+    pub cycles: CyclesExtras,
     /// Preview tab, Convergence Target (RI-P01) as a fraction: the Preview
     /// stops at this share of its sample target. Never used by F9.
     pub preview_convergence: f64,
@@ -297,6 +305,7 @@ impl Default for RenderSettings {
             caustics: Caustics::Both,
             direct_caustics: DirectCaustics::default(),
             gi: GlobalIllumination::default(),
+            cycles: CyclesExtras::default(),
             // Older scenes' Preview ran to its full sample target with no
             // time limit.
             preview_convergence: 1.0,
@@ -362,6 +371,7 @@ impl RenderSettings {
             return Err("Maximum Radiance must be 0 or more".into());
         }
         self.gi.validate()?;
+        self.cycles.validate()?;
         if !(self.preview_convergence.is_finite()
             && (0.0..=1.0).contains(&self.preview_convergence))
         {
@@ -409,6 +419,7 @@ impl RenderSettings {
             adaptive_threshold: self.adaptive_threshold,
             direct_caustics: self.direct_caustics.clone(),
             gi: self.gi.clone(),
+            cycles: self.cycles.clone(),
             pixel_filter: self.pixel_filter,
             filter_width: self.filter_width,
             renderer: self.renderer.clone(),
@@ -430,10 +441,13 @@ impl RenderSettings {
     }
 
     /// The most bounces of any kind a path may take (Cycles' total
-    /// bounce limit): the largest of the three depths, so no single limit
-    /// cuts a kind short (RI-B02: the spec's "+ 1" left out so old scenes
-    /// keep Cycles' 7).
+    /// bounce limit): Total Bounces (RS-C10) when set, otherwise the
+    /// largest of the three surface depths (Volume Depth stays under it), so no single limit cuts a kind short (RI-B02:
+    /// the spec's "+ 1" left out so old scenes keep Cycles' 7).
     pub fn max_bounces(&self) -> u32 {
+        if self.cycles.total_bounces > 0 {
+            return self.cycles.total_bounces;
+        }
         // Indirect Illumination off cuts diffuse bounces (`diffuse_bounces`)
         // but not the total limit, which reflection and refraction share.
         self.diffuse_depth

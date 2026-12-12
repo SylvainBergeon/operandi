@@ -517,6 +517,10 @@ pub const RENDER_FIELDS: &[(&str, &str)] = &[
         "bool: GI tab Indirect Illumination; false cuts bounced light off matte surfaces (default true). Its Bounces is diffuse_depth",
     ),
     (
+        "cycles",
+        "Cycles-only rows, an object; set any of: min_samples, seed, animate_seed, clamp_direct, time_limit (final render minutes), total_bounces (0 = automatic), volume_depth (7), transparency_depth (8), light_tree (true), light_threshold, filter_glossy (1), path_guiding, surface_guiding, volume_guiding, training_samples (128)",
+    ),
+    (
         "exposure",
         "Final Color output's exposure control: White Level or Photographic",
     ),
@@ -611,6 +615,7 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "ambient_intensity": r.gi.ambient_intensity,
         "ambient_color": r.gi.ambient_color,
         "indirect_illumination": r.gi.indirect,
+        "cycles": serde_json::to_value(&r.cycles).map_err(|e| e.to_string())?,
         "bloom": r.post.bloom.enabled,
         "bloom_threshold": r.post.bloom.threshold,
         "bloom_intensity": r.post.bloom.intensity,
@@ -650,6 +655,20 @@ fn set_gi<'a>(
         gi.indirect = flag("indirect_illumination", v)?;
     }
     Ok(())
+}
+
+/// `render_settings_set`'s `cycles` object laid over the current rows:
+/// keys it leaves out keep their values; unknown keys are refused.
+fn merged_cycles(
+    current: &operandi_core::render_settings::CyclesExtras,
+    v: &Value,
+) -> Result<operandi_core::render_settings::CyclesExtras> {
+    let given = v.as_object().ok_or("cycles must be an object")?;
+    let mut all = serde_json::to_value(current).map_err(|e| e.to_string())?;
+    if let Some(map) = all.as_object_mut() {
+        map.extend(given.iter().map(|(k, v)| (k.clone(), v.clone())));
+    }
+    serde_json::from_value(all).map_err(|e| format!("cycles: {e}"))
 }
 
 /// `render_settings_set`: one "Render Settings" undo step.
@@ -695,6 +714,9 @@ pub fn render_settings_set(e: &mut Editor, args: &Map<String, Value>) -> Result<
         s.direct_caustics.enabled = flag("direct_caustics", v)?;
     }
     set_gi(&mut s.gi, &get)?;
+    if let Some(v) = get("cycles") {
+        s.cycles = merged_cycles(&s.cycles, v)?;
+    }
     if let Some(v) = get("pixel_filter") {
         use operandi_core::render_settings::PixelFilter;
         s.pixel_filter = pick(&PixelFilter::ALL, PixelFilter::label, "pixel_filter", v)?;
