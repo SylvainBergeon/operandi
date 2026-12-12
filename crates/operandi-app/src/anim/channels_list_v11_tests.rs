@@ -285,36 +285,35 @@ fn escape_line_clears_the_item_selection() {
     );
 }
 
-/// Jason 2026-12-11 (approved departure from CHL-58): dragging a number
-/// value scrubs it, and the whole drag is one undo step from its first
-/// frame, so a drag longer than Max Undo Level keeps its start (Astra).
-#[test]
-fn dragging_a_value_scrubs_it_as_one_undo_step() {
-    let (mut a, ctx, id) = app();
-    a.editor.history.settings.max_undo_level = 3;
-    let pos = ChannelKey::new(id, "pos.X");
-    let before = operandi_core::animation::read(&a.editor.scene, &pos).unwrap();
-    let undo = a.editor.history.undo.len();
+use crate::anim::channel_value_editors::{DragPhase, Edit, edit_lines};
+
+/// Runs a Value-column drag on `key`: a start, `moves` (points), then `end`.
+fn drag(a: &mut Operandi, key: &ChannelKey, moves: &[f64], end: DragPhase) {
     let cell = Id::new("drag-test");
-    let mut frames = vec![(0., true, false)];
-    frames.extend([(2., false, false); 10]);
-    frames.push((0., false, true));
-    for (dx, started, stopped) in frames {
-        let mut lines = Vec::new();
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                lines = a.channel_value_drag(
-                    ui,
-                    cell,
-                    std::slice::from_ref(&pos),
-                    true,
-                    (dx, started, stopped),
-                );
-            });
-        });
+    let mut frames = vec![(0., DragPhase::Start)];
+    frames.extend(moves.iter().map(|dx| (*dx, DragPhase::Move)));
+    frames.push((0., end));
+    for (dx, phase) in frames {
+        let lines = a.channel_value_drag(cell, std::slice::from_ref(key), true, (dx, phase));
         a.channels_list_run(lines);
     }
-    let after = operandi_core::animation::read(&a.editor.scene, &pos).unwrap();
+}
+
+fn read(a: &Operandi, key: &ChannelKey) -> f64 {
+    operandi_core::animation::read(&a.editor.scene, key).unwrap()
+}
+
+/// Jason 2026-12-11 (approved departure from CHL-58): dragging a number
+/// value scrubs it as one undo step, even past Max Undo Level (Astra).
+#[test]
+fn dragging_a_value_scrubs_it_as_one_undo_step() {
+    let (mut a, _ctx, id) = app();
+    a.editor.history.settings.max_undo_level = 3;
+    let pos = ChannelKey::new(id, "pos.X");
+    let before = read(&a, &pos);
+    let undo = a.editor.history.undo.len();
+    drag(&mut a, &pos, &[2.; 10], DragPhase::Stop);
+    let after = read(&a, &pos);
     assert!(
         (after - before - 0.2).abs() < 1e-9,
         "20 points at 1 cm: {before} -> {after}"
@@ -325,6 +324,74 @@ fn dragging_a_value_scrubs_it_as_one_undo_step() {
         "one undo step"
     );
     a.run(Command::Undo);
-    let back = operandi_core::animation::read(&a.editor.scene, &pos).unwrap();
-    assert!((back - before).abs() < 1e-12, "undo restores the start");
+    assert!(
+        (read(&a, &pos) - before).abs() < 1e-12,
+        "undo restores the start"
+    );
+}
+
+/// Astra review 2: a full history, a drag, then Esc: every earlier step
+/// survives and the value is back.
+#[test]
+fn a_cancelled_drag_leaves_a_full_history_alone() {
+    let (mut a, _ctx, id) = app();
+    a.editor.history.settings.max_undo_level = 3;
+    let y = ChannelKey::new(id, "pos.Y");
+    for v in [0.1, 0.2, 0.3, 0.4] {
+        let lines = edit_lines(&a.editor.scene, std::slice::from_ref(&y), &Edit::Number(v));
+        a.channels_list_run(lines);
+    }
+    let history = a.editor.history.clone();
+    let scene = a.editor.scene.clone();
+    drag(
+        &mut a,
+        &ChannelKey::new(id, "pos.X"),
+        &[5.; 10],
+        DragPhase::Cancel,
+    );
+    assert!(a.editor.history == history, "history untouched");
+    assert!(a.editor.scene == scene, "value back");
+}
+
+/// Astra review 2: undo, drag, Esc: Redo still works.
+#[test]
+fn a_cancelled_drag_keeps_redo() {
+    let (mut a, _ctx, id) = app();
+    let y = ChannelKey::new(id, "pos.Y");
+    let lines = edit_lines(
+        &a.editor.scene,
+        std::slice::from_ref(&y),
+        &Edit::Number(0.5),
+    );
+    a.channels_list_run(lines);
+    a.run(Command::Undo);
+    assert!(!a.editor.history.redo.is_empty());
+    drag(
+        &mut a,
+        &ChannelKey::new(id, "pos.X"),
+        &[5.; 4],
+        DragPhase::Cancel,
+    );
+    a.run(Command::Redo);
+    assert!((read(&a, &y) - 0.5).abs() < 1e-12, "redo still works");
+}
+
+/// Astra review 2: with Auto Key on, a drag away and back to the start
+/// leaves no key and no undo step.
+#[test]
+fn a_drag_back_to_the_start_records_nothing() {
+    let (mut a, _ctx, id) = app();
+    a.editor
+        .set_auto_key(operandi_core::animation::AutoKey::All)
+        .unwrap();
+    let history = a.editor.history.clone();
+    let scene = a.editor.scene.clone();
+    drag(
+        &mut a,
+        &ChannelKey::new(id, "pos.X"),
+        &[10., -10.],
+        DragPhase::Stop,
+    );
+    assert!(a.editor.history == history, "no undo step");
+    assert!(a.editor.scene == scene, "no key, no change");
 }
