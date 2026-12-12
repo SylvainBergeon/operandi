@@ -30,7 +30,11 @@ possible.
   so a new field needs a rule before it builds. Step 1: whole polygons
   moved or removed (`FaceMap`, `carry_faces`). Step 2: Append
   (`mesh_carry/append.rs`; `append_mesh` calls it): map joins, UV id
-  offsets, mesh-wide fields.
+  offsets, mesh-wide fields. Step 3: `carried_faces` (the same rules
+  into a new mesh, copying only what stays; Polygon Remove) and
+  `mesh_carry/subset.rs` (part of a mesh as a new mesh; Cut, Copy,
+  Duplicate via `clipboard::subset`). Old-vs-new checks reuse the random
+  valid meshes in `mesh_carry/test_meshes.rs`.
 - `slice_cut.rs`: the shared cutting engine of the Slice tools.
 - `polygon_maths.rs`: polygon normal sums (Newell and cross sum), signed
   area and the ray-triangle test. Use these instead of a local copy.
