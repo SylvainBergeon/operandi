@@ -16,6 +16,9 @@
 use crate::{Mesh, MeshAttributes, Result};
 use std::collections::BTreeSet;
 
+mod append;
+pub(crate) use append::append;
+
 /// Where each polygon of a mesh goes: to a new index, or away. The kept
 /// polygons fill `0..len_after()` with no gaps.
 #[derive(Clone, Debug, PartialEq, Eq)]

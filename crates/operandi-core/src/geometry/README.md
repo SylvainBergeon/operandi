@@ -28,7 +28,9 @@ possible.
   data (UV maps, weights, normals, sets, labels) through polygon changes.
   Every field of `Mesh` and `MeshAttributes` is named there with no `..`,
   so a new field needs a rule before it builds. Step 1: whole polygons
-  moved or removed (`FaceMap`, `carry_faces`).
+  moved or removed (`FaceMap`, `carry_faces`). Step 2: Append
+  (`mesh_carry/append.rs`; `append_mesh` calls it): map joins, UV id
+  offsets, mesh-wide fields.
 - `slice_cut.rs`: the shared cutting engine of the Slice tools.
 - `polygon_maths.rs`: polygon normal sums (Newell and cross sum), signed
   area and the ray-triangle test. Use these instead of a local copy.

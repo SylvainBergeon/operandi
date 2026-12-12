@@ -11608,3 +11608,8 @@ until Research answers.
   `Mesh::remove_faces` (used by other tools) keeps it while any use is
   left. Internal bookkeeping, not visible behaviour: listed so the port of
   those tools picks one rule on purpose.
+- MC-Q3: appending one mesh to another (Merge Items, Paste, generators)
+  keeps the target's current UV map and Solid Sketch and drops the
+  incoming mesh's. When the target has no UV maps, the incoming mesh's
+  chosen map is forgotten and UV tools fall back to the default pick.
+  Should the incoming choice be kept when the target has none?
