@@ -5,7 +5,7 @@
 //! show are read; the rest keep Operandi's starting values.
 use super::phase1::{RawItem, number, text};
 use crate::render_outputs::{ExposureControl, OutputSettings, ToneMap};
-use crate::render_settings::{Caustics, IndirectSss, IrradianceUsage, RenderSettings};
+use crate::render_settings::{Caustics, IndirectSss, IrradianceUsage, PixelFilter, RenderSettings};
 use std::collections::BTreeMap;
 
 /// Frame Width / Height bound (RI-F03).
@@ -151,6 +151,16 @@ fn sampling_rows(r: &RawItem, s: &mut RenderSettings) {
     }
     if let Some(n) = number(r, "rayClamp") {
         s.max_radiance = n;
+    }
+    // RS-S05: box is Box 1 px, gaussian Gaussian 1.5 px, and the others
+    // the nearest Cycles has, Blackman-Harris 1.5 px.
+    if let Some(word) = text(r, "aaFilter") {
+        s.pixel_filter = match word {
+            "box" => PixelFilter::Box,
+            "gaussian" => PixelFilter::Gaussian,
+            _ => PixelFilter::BlackmanHarris,
+        };
+        s.filter_width = s.pixel_filter.default_width();
     }
     s.caustics = match text(r, "globCaus") {
         Some("none") => Caustics::None,
@@ -332,6 +342,7 @@ mod tests {
             ("refrDepth", n(12.)),
             ("rayClamp", n(0.)),
             ("globCaus", t("both")),
+            ("aaFilter", t("mitchell")),
             ("causEnable", n(1.)),
             ("causTotal", n(5000.)),
             ("causLocal", n(64.)),
@@ -363,6 +374,10 @@ mod tests {
         );
         assert_eq!(s.max_radiance, 0.);
         assert_eq!(s.caustics, Caustics::Both);
+        assert_eq!(
+            (s.pixel_filter, s.filter_width),
+            (PixelFilter::BlackmanHarris, 1.5)
+        );
         assert!(s.direct_caustics.enabled);
         assert_eq!(s.direct_caustics.total_photons, 5000);
         assert_eq!(s.direct_caustics.local_photons, 64);

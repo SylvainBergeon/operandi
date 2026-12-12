@@ -13,10 +13,12 @@
 //! the frame size's value presets and link (UIC-55/56, which the form
 //! doesn't have yet).
 use crate::form::Unit;
-use crate::form::rows::{check_d, number_d};
+use crate::form::rows::{check_d, choice_d, number_d};
 use crate::unavailable::Gate;
 use crate::*;
-use operandi_core::render_settings::{MAX_DEPTH, MAX_FRAME, PANEL_MAX_SAMPLES, RenderSettings};
+use operandi_core::render_settings::{
+    FILTER_WIDTH_RANGE, MAX_DEPTH, MAX_FRAME, PANEL_MAX_SAMPLES, PixelFilter, RenderSettings,
+};
 
 /// The Render item's tabs (RI-10), top to bottom.
 pub(crate) const FRAME_TAB: &str = "Frame";
@@ -395,9 +397,44 @@ fn settings_tab(
                 s.adaptive_threshold = (percent / 100.).clamp(0., 1.);
             }
             note(r);
+            filter_rows(ui, s, defaults, note);
         });
     });
     ui.gated_ui(cycles_only, |ui| cycles_rows(ui, s, defaults, note));
+}
+
+/// RS-S05: Antialiasing Filter and Filter Width. Picking a filter sets
+/// the width it starts with (Box 1 px, the others 1.5 px).
+fn filter_rows(
+    ui: &mut Ui,
+    s: &mut RenderSettings,
+    defaults: &RenderSettings,
+    note: &mut impl FnMut(Response),
+) {
+    let before = s.pixel_filter;
+    let options: Vec<(PixelFilter, &str)> =
+        PixelFilter::ALL.iter().map(|&f| (f, f.label())).collect();
+    note(choice_d(
+        ui,
+        "Antialiasing Filter",
+        &mut s.pixel_filter,
+        &defaults.pixel_filter,
+        &options,
+        "How each pixel blends its samples. Gaussian is soft and smooth, Box the \
+         sharpest and most jagged, Blackman-Harris in between",
+    ));
+    if s.pixel_filter != before {
+        s.filter_width = s.pixel_filter.default_width();
+    }
+    note(number_d(
+        ui,
+        "Filter Width",
+        &mut s.filter_width,
+        defaults.filter_width,
+        Unit::Suffix(" px"),
+        FILTER_WIDTH_RANGE,
+        "How far, in pixels, each sample spreads. Wider is softer",
+    ));
 }
 
 /// The Settings tab's rows only Cycles reads.

@@ -4,7 +4,7 @@
 use operandi_core::camera_light_defaults::RENDER_FRAME;
 use operandi_core::render_settings::{
     Caustics, DirectCaustics, GlobalIllumination, IndirectSss, IrradianceCaching, IrradianceUsage,
-    RenderSettings,
+    PixelFilter, RenderSettings,
 };
 use operandi_core::*;
 
@@ -89,6 +89,8 @@ fn every_row_saves_and_reopens() {
         caustics: Caustics::RefractionOnly,
         direct_caustics: Default::default(),
         gi: Default::default(),
+        pixel_filter: Default::default(),
+        filter_width: 1.5,
         preview_convergence: 0.5,
         preview_time_limit: 0.25,
         post: Default::default(),
@@ -371,4 +373,42 @@ fn indirect_illumination_off_cuts_diffuse_bounces() {
     r.gi.indirect = false;
     assert_eq!(r.diffuse_bounces(), 0);
     assert_eq!(r.max_bounces(), 8, "reflection and refraction keep theirs");
+}
+
+/// RS-S05: every scene renders with Gaussian 1.5 px unless it says
+/// otherwise, old files included; other filters save and reopen at
+/// version 123; a bad width is refused.
+#[test]
+fn pixel_filter_saves_and_reopens() {
+    let mut e = new_scene();
+    let plain = persistence::encode(&e.scene).unwrap();
+    assert!(!String::from_utf8_lossy(&plain).contains("pixel_filter"));
+    let back = persistence::decode(&plain).unwrap();
+    assert_eq!(
+        (back.render.pixel_filter, back.render.filter_width),
+        (PixelFilter::Gaussian, 1.5)
+    );
+    assert_eq!(
+        RenderSettings::default().pixel_filter,
+        PixelFilter::Gaussian
+    );
+    let boxed = RenderSettings {
+        pixel_filter: PixelFilter::Box,
+        filter_width: 1.0,
+        ..e.scene.render.clone()
+    };
+    e.dispatch(Command::SetRenderSettings(boxed.clone()))
+        .unwrap();
+    let bytes = persistence::encode(&e.scene).unwrap();
+    assert_eq!(version(&bytes), 123);
+    assert_eq!(persistence::decode(&bytes).unwrap().render, boxed);
+    let err = persistence::decode(&as_version(&bytes, 122)).unwrap_err();
+    assert!(err.contains("version 123"), "{err}");
+    for bad in [0.0, 11.0, f64::NAN] {
+        let s = RenderSettings {
+            filter_width: bad,
+            ..boxed.clone()
+        };
+        assert!(e.dispatch(Command::SetRenderSettings(s)).is_err());
+    }
 }

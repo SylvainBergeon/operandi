@@ -57,7 +57,9 @@ extern "C" {
  * Texture, Particle). random_id 0 renders as in v31. */
 /* v33: notify the viewport before allocating on the chosen render device. */
 /* v34 (viewport quality): OcSettings.texture_size_limit caps uploaded images. */
-#define OC_ABI_VERSION 34
+/* v35 (Antialiasing Filter, RS-S05): OcSettings.pixel_filter and
+ * filter_width at its end. Before, Cycles' own 1 px Box was used. */
+#define OC_ABI_VERSION 35
 
 /* OcSettings.use_gpu: which device renders. */
 enum {
@@ -708,7 +710,18 @@ typedef struct OcSettings {
    * (light linking: they belong to no light set). Used with an empty world
    * by the Illumination (Unshadowed) helper render. */
   uint32_t lamps_only;
+  /* Pixel filter (the Render item's Antialiasing Filter, RS-S05):
+   * OC_FILTER_*, and its width in pixels (0 = 1.5). */
+  uint32_t pixel_filter;
+  float filter_width;
 } OcSettings;
+
+/* OcSettings.pixel_filter, in Cycles' FilterType order. */
+enum {
+  OC_FILTER_BOX = 0,
+  OC_FILTER_GAUSSIAN = 1,
+  OC_FILTER_BLACKMAN_HARRIS = 2,
+};
 
 enum {
   OC_PASS_DEPTH = 0,

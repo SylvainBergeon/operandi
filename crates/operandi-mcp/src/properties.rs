@@ -509,6 +509,14 @@ pub const RENDER_FIELDS: &[(&str, &str)] = &[
         "Walkthrough Mode (default false); kept, doesn't change the render",
     ),
     (
+        "pixel_filter",
+        "Antialiasing Filter: Box, Gaussian (default) or Blackman-Harris",
+    ),
+    (
+        "filter_width",
+        "Filter Width in pixels, 0.01-10 (default 1.5)",
+    ),
+    (
         "ambient_intensity",
         "GI tab Ambient Intensity, W/sr/m2: even light from every direction, unseen by the camera (default 0)",
     ),
@@ -613,6 +621,8 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "total_photons": r.direct_caustics.total_photons,
         "local_photons": r.direct_caustics.local_photons,
         "walkthrough": r.direct_caustics.walkthrough,
+        "pixel_filter": r.pixel_filter.label(),
+        "filter_width": r.filter_width,
         "ambient_intensity": r.gi.ambient_intensity,
         "ambient_color": r.gi.ambient_color,
         "indirect_illumination": r.gi.indirect,
@@ -709,6 +719,13 @@ pub fn render_settings_set(e: &mut Editor, args: &Map<String, Value>) -> Result<
         s.direct_caustics.walkthrough = flag("walkthrough", v)?;
     }
     set_gi(&mut s.gi, &get)?;
+    if let Some(v) = get("pixel_filter") {
+        use operandi_core::render_settings::PixelFilter;
+        s.pixel_filter = pick(&PixelFilter::ALL, PixelFilter::label, "pixel_filter", v)?;
+    }
+    if let Some(v) = get("filter_width") {
+        s.filter_width = number("filter_width", v)?;
+    }
     let (b, g) = (&mut s.post.bloom, &mut s.post.glare);
     if let Some(v) = get("bloom") {
         b.enabled = flag("bloom", v)?;

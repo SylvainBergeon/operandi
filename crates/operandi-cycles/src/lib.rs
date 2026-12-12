@@ -2180,6 +2180,9 @@ pub struct Rays {
     /// Direct Caustics: caustics-only lights (`SceneLight::caustics_only`)
     /// cast caustics through see-through Glass onto the other meshes.
     pub direct_caustics: bool,
+    /// The Antialiasing Filter (RS-S05) as Cycles' filter code (0 Box,
+    /// 1 Gaussian, 2 Blackman-Harris) and its width in pixels.
+    pub pixel_filter: (u32, f32),
 }
 
 impl Default for Rays {
@@ -2198,7 +2201,18 @@ impl Rays {
             max_radiance: r.max_radiance as f32,
             caustics: [r.caustics.reflective(), r.caustics.refractive()],
             direct_caustics: r.direct_caustics.enabled,
+            pixel_filter: (pixel_filter_code(r.pixel_filter), r.filter_width as f32),
         }
+    }
+}
+
+/// Cycles' filter code (OC_FILTER_*) for an Antialiasing Filter.
+pub fn pixel_filter_code(f: operandi_core::render_settings::PixelFilter) -> u32 {
+    use operandi_core::render_settings::PixelFilter as F;
+    match f {
+        F::Box => 0,
+        F::Gaussian => 1,
+        F::BlackmanHarris => 2,
     }
 }
 
@@ -3891,7 +3905,8 @@ mod abi {
     /// v32: Instancer object random IDs.
     /// v33: render-device notification before allocating.
     /// v34: per-session viewport texture size limit.
-    pub const OC_ABI_VERSION: u32 = 34;
+    /// v35: OcSettings.pixel_filter / filter_width (RS-S05).
+    pub const OC_ABI_VERSION: u32 = 35;
 
     /// One shared struct: its name, its size here and its size in the library.
     pub struct StructSize {
@@ -4278,6 +4293,8 @@ mod ffi {
         on_cryptomatte_manifest: Option<unsafe extern "C" fn(*mut c_void, u32, *const c_char)>,
         world_lightgroup: *const c_char,
         lamps_only: u32,
+        pixel_filter: u32,
+        filter_width: f32,
     }
 
     /// Collects Cycles' Cryptomatte manifests (`manifest_user` is a
@@ -5182,6 +5199,8 @@ mod ffi {
                 .as_ref()
                 .map_or(std::ptr::null(), |c| c.as_ptr()),
             lamps_only: s.lamps_only as u32,
+            pixel_filter: s.rays.pixel_filter.0,
+            filter_width: s.rays.pixel_filter.1,
         }
     }
 

@@ -74,6 +74,42 @@ impl Caustics {
     }
 }
 
+/// RS-S05: the shape that blends a pixel's samples (Cycles' pixel filter).
+/// Every scene renders with Gaussian 1.5 px unless it says otherwise, old
+/// ones included (Jason, RS-Q01): before this row, Cycles got its own
+/// default, a 1 px Box.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PixelFilter {
+    Box,
+    #[default]
+    Gaussian,
+    BlackmanHarris,
+}
+
+impl PixelFilter {
+    pub const ALL: [Self; 3] = [Self::Box, Self::Gaussian, Self::BlackmanHarris];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Box => "Box",
+            Self::Gaussian => "Gaussian",
+            Self::BlackmanHarris => "Blackman-Harris",
+        }
+    }
+    /// The width a file's filter word starts with (RS-S05: Box 1 px, the
+    /// others 1.5 px).
+    pub fn default_width(self) -> f64 {
+        match self {
+            Self::Box => 1.0,
+            Self::Gaussian | Self::BlackmanHarris => DEFAULT_FILTER_WIDTH,
+        }
+    }
+}
+
+/// Filter Width every scene starts with, in pixels (RS-S05).
+pub const DEFAULT_FILTER_WIDTH: f64 = 1.5;
+/// Filter Width's range, in pixels (Cycles' own panel range).
+pub const FILTER_WIDTH_RANGE: std::ops::RangeInclusive<f64> = 0.01..=10.0;
+
 /// Total Photons a Direct Caustics section starts with (Direct Caustics
 /// spec v1).
 pub const DEFAULT_TOTAL_PHOTONS: u32 = 100_000;
@@ -131,6 +167,12 @@ pub struct RenderSettings {
     pub adaptive_threshold: f64,
     /// Frame Width and Height in pixels (RI-F03).
     pub frame: [u32; 2],
+    /// Antialiasing Filter and Filter Width in pixels (RS-S05). Native
+    /// version 123; left out of files at Gaussian 1.5 px.
+    #[serde(skip_serializing_if = "is_default_filter")]
+    pub pixel_filter: PixelFilter,
+    #[serde(skip_serializing_if = "is_default_filter_width")]
+    pub filter_width: f64,
     /// Diffuse, Reflection and Refraction Depth (RI-S06..S08).
     pub diffuse_depth: u32,
     pub reflection_depth: u32,
@@ -218,6 +260,14 @@ impl std::fmt::Display for SettingValue {
     }
 }
 
+fn is_default_filter(f: &PixelFilter) -> bool {
+    *f == PixelFilter::default()
+}
+
+fn is_default_filter_width(w: &f64) -> bool {
+    *w == DEFAULT_FILTER_WIDTH
+}
+
 fn is_cycles(id: &String) -> bool {
     id == DEFAULT_RENDERER
 }
@@ -263,6 +313,8 @@ impl Default for RenderSettings {
             denoise: true,
             adaptive_threshold: 0.0,
             frame: crate::camera_light_defaults::RENDER_FRAME,
+            pixel_filter: PixelFilter::default(),
+            filter_width: DEFAULT_FILTER_WIDTH,
             diffuse_depth: LEGACY_DEPTH,
             reflection_depth: LEGACY_DEPTH,
             refraction_depth: LEGACY_DEPTH,
@@ -325,6 +377,13 @@ impl RenderSettings {
         {
             return Err(format!("Ray depths must be 0 to {MAX_DEPTH}"));
         }
+        if !(self.filter_width.is_finite() && FILTER_WIDTH_RANGE.contains(&self.filter_width)) {
+            return Err(format!(
+                "Filter Width must be {} to {} pixels",
+                FILTER_WIDTH_RANGE.start(),
+                FILTER_WIDTH_RANGE.end()
+            ));
+        }
         if !(self.max_radiance.is_finite() && self.max_radiance >= 0.0) {
             return Err("Maximum Radiance must be 0 or more".into());
         }
@@ -383,6 +442,8 @@ impl RenderSettings {
             adaptive_threshold: self.adaptive_threshold,
             direct_caustics: self.direct_caustics.clone(),
             gi: self.gi.clone(),
+            pixel_filter: self.pixel_filter,
+            filter_width: self.filter_width,
             renderer: self.renderer.clone(),
             renderer_settings: self.renderer_settings.clone(),
             ..Self::default()
@@ -411,6 +472,11 @@ impl RenderSettings {
         self.diffuse_depth
             .max(self.reflection_depth)
             .max(self.refraction_depth)
+    }
+
+    /// Whether the pixel filter rows leave Gaussian 1.5 px (version 123).
+    pub fn has_pixel_filter_rows(&self) -> bool {
+        !is_default_filter(&self.pixel_filter) || !is_default_filter_width(&self.filter_width)
     }
 
     /// The diffuse bounce limit Cycles renders with: Diffuse Depth, or 0
