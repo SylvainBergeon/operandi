@@ -5,8 +5,6 @@ The **Global Illumination** tab of the Render item sets how light spreads around
 
 Click **Render** at the top of the Shader Tree, then click **Global Illumination** in the Properties panel.
 
-Cycles traces every bounce of light itself. Some rows on this tab belong to an older kind of renderer that saved time by guessing (a cache of bounced light, photons for caustics). Cycles has nothing for them to change, so they stay where they are, greyed, and keep the values a scene came with. Hover over a greyed row to see why.
-
 ## Parts of the tab
 
 ### Ambient Light
@@ -21,30 +19,16 @@ Cycles traces every bounce of light itself. Some rows on this tab belong to an o
 | Name | What it does | Default |
 |---|---|---|
 | **Enable** | Light bounces off matte surfaces onto others: a red wall tints the floor next to it. Off leaves direct light, reflections and refractions only, which is faster and darker. | On |
-| **Indirect Samples** | Greyed. Cycles follows one bounce path per pixel sample; raise **Maximum Quality** on the Settings tab instead. | 64 |
-| **Bounces** | The most times light bounces off matte surfaces. This is the same setting as **Diffuse Depth** on the Settings tab: change one and the other follows. | 8 |
-| **Range** | Greyed. Cycles always follows bounced light the whole way. | 0 m |
-| **Indirect SSS** | Greyed. Bounced light always reaches subsurface materials in Cycles. | Indirect Affects SSS |
-| **Indirect Volumetrics** | Light bouncing inside fog and smoke. Greyed for now: kept with the scene but not yet used by the render. | Off |
-
-### Environment Importance Sampling
-
-| Name | What it does | Default |
-|---|---|---|
-| **Enable** | Aims rays at the bright parts of the environment, such as the sun in an HDR image. Greyed for now: Cycles always does this today. | On |
-| **Environment Samples** | Greyed. Cycles samples the environment once per pixel sample. | 256 |
-
-### Irradiance Caching
-
-The whole section is greyed. Cycles has no irradiance cache: it traces bounced light every sample, so there is nothing to cache or reuse.
+| **Bounces** | The most times light bounces off matte surfaces. This is the same setting as **Diffuse Depth** on the Settings tab: change one and the other follows. Greyed while **Enable** is off. | 8 |
 
 ### Caustics
 
 | Name | What it does | Default |
 |---|---|---|
-| **Direct Caustics** | Lights focused by glass and liquids throw bright patterns on what they land on. Each light's **Affect Caustics** sets its share. | Off |
-| **Total Photons**, **Local Photons**, **Walkthrough Mode** | Greyed. Cycles traces caustics without photons; raise **Maximum Quality** for cleaner caustics. | 100000, 32, Off |
+| **Direct Caustics** | Lights focused by glass and liquids throw bright patterns on what they land on. Each light's **Affect Caustics** sets its share. Raise **Maximum Quality** for cleaner caustics. | Off |
 | **Indirect Caustics** | Whether bounced light focused by mirrors and glass is traced, such as the sky seen through a glass. **None** is faster and cleaner, less real. | Refraction Only |
+
+Imported scene files can hold settings for an older kind of renderer (an irradiance cache, photon counts). Cycles traces every bounce itself, so those settings are skipped and listed in the import report.
 
 ## Common tasks
 

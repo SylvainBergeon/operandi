@@ -193,6 +193,7 @@
     - [Online libraries](materials/online-libraries.md)
 - [Lights and cameras]()
 - [Rendering]()
+    - [Render item: Settings tab](rendering/render-settings.md)
     - [Render item: Global Illumination tab](rendering/global-illumination.md)
     - [Image Processing: Bloom and Glare](rendering/image-processing.md)
     - [Render passes](rendering/render-passes.md)

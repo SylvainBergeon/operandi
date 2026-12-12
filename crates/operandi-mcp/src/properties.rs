@@ -497,18 +497,6 @@ pub const RENDER_FIELDS: &[(&str, &str)] = &[
         "Direct Caustics: lights (by their affect_caustics) throw caustics through glass (default false)",
     ),
     (
-        "total_photons",
-        "Total Photons, 1-100000000 (default 100000); kept, Operandi's caustics don't count photons",
-    ),
-    (
-        "local_photons",
-        "Local Photons, 1-10000 (default 32); kept, Operandi's caustics don't count photons",
-    ),
-    (
-        "walkthrough",
-        "Walkthrough Mode (default false); kept, doesn't change the render",
-    ),
-    (
         "pixel_filter",
         "Antialiasing Filter: Box, Gaussian (default) or Blackman-Harris",
     ),
@@ -618,9 +606,6 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "max_radiance": r.max_radiance,
         "caustics": r.caustics.label(),
         "direct_caustics": r.direct_caustics.enabled,
-        "total_photons": r.direct_caustics.total_photons,
-        "local_photons": r.direct_caustics.local_photons,
-        "walkthrough": r.direct_caustics.walkthrough,
         "pixel_filter": r.pixel_filter.label(),
         "filter_width": r.filter_width,
         "ambient_intensity": r.gi.ambient_intensity,
@@ -708,15 +693,6 @@ pub fn render_settings_set(e: &mut Editor, args: &Map<String, Value>) -> Result<
     }
     if let Some(v) = get("direct_caustics") {
         s.direct_caustics.enabled = flag("direct_caustics", v)?;
-    }
-    if let Some(v) = get("total_photons") {
-        s.direct_caustics.total_photons = whole("total_photons", v)?;
-    }
-    if let Some(v) = get("local_photons") {
-        s.direct_caustics.local_photons = whole("local_photons", v)?;
-    }
-    if let Some(v) = get("walkthrough") {
-        s.direct_caustics.walkthrough = flag("walkthrough", v)?;
     }
     set_gi(&mut s.gi, &get)?;
     if let Some(v) = get("pixel_filter") {

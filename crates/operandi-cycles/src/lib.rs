@@ -5811,6 +5811,26 @@ mod tests {
         assert_eq!(rays.max_bounces, 8);
     }
 
+    /// RS-S05: every scene, old ones included, renders with Gaussian
+    /// 1.5 px unless its Antialiasing Filter says otherwise.
+    #[test]
+    fn the_antialiasing_filter_reaches_cycles() {
+        use operandi_core::render_settings::{PixelFilter, RenderSettings};
+        let old = RenderSettings::default();
+        assert_eq!(Rays::from_render(&old).pixel_filter, (1, 1.5));
+        let boxed = RenderSettings {
+            pixel_filter: PixelFilter::Box,
+            filter_width: 1.0,
+            ..old
+        };
+        assert_eq!(Rays::from_render(&boxed).pixel_filter, (0, 1.0));
+        let bh = RenderSettings {
+            pixel_filter: PixelFilter::BlackmanHarris,
+            ..RenderSettings::new_scene()
+        };
+        assert_eq!(Rays::from_render(&bh).pixel_filter, (2, 1.5));
+    }
+
     /// LM-01 / LM-04 scale a lamp; LP-22 names its light group.
     #[test]
     fn material_and_light_groups_reach_lamps() {

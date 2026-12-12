@@ -3,8 +3,7 @@
 //! size and the camera override, invalid values, undo and save/reopen.
 use operandi_core::camera_light_defaults::RENDER_FRAME;
 use operandi_core::render_settings::{
-    Caustics, DirectCaustics, GlobalIllumination, IndirectSss, IrradianceCaching, IrradianceUsage,
-    PixelFilter, RenderSettings,
+    Caustics, DirectCaustics, GlobalIllumination, PixelFilter, RenderSettings,
 };
 use operandi_core::*;
 
@@ -239,9 +238,10 @@ fn max_bounces_is_the_largest_depth() {
     }
 }
 
-/// Direct Caustics spec v1: the Caustics section saves and reopens at
-/// version 46; at its defaults it is left out, so the file keeps the
-/// older version; bad photon counts are refused.
+/// Direct Caustics spec v1: the switch saves and reopens at version 46;
+/// off, it is left out, so the file keeps the older version. A file
+/// holding the photon rows nothing rendered with (before 2026-12-12)
+/// still opens, and they are dropped.
 #[test]
 fn direct_caustics_saves_and_reopens() {
     let mut e = new_scene();
@@ -249,12 +249,7 @@ fn direct_caustics_saves_and_reopens() {
     assert!(version(&plain) < 46);
     assert!(!String::from_utf8_lossy(&plain).contains("direct_caustics"));
     let on = RenderSettings {
-        direct_caustics: DirectCaustics {
-            enabled: true,
-            total_photons: 2_000_000,
-            local_photons: 64,
-            walkthrough: true,
-        },
+        direct_caustics: DirectCaustics { enabled: true },
         ..e.scene.render.clone()
     };
     e.dispatch(Command::SetRenderSettings(on.clone())).unwrap();
@@ -264,16 +259,15 @@ fn direct_caustics_saves_and_reopens() {
     assert_eq!(back.render, on);
     let err = persistence::decode(&as_version(&bytes, 45)).unwrap_err();
     assert!(err.contains("version 46"), "{err}");
+    let mut doc: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let dc = doc.pointer_mut("/scene/render/direct_caustics").unwrap();
+    dc["total_photons"] = 2_000_000.into();
+    dc["local_photons"] = 64.into();
+    dc["walkthrough"] = true.into();
+    let old = persistence::decode(&serde_json::to_vec(&doc).unwrap()).unwrap();
+    assert_eq!(old.render, on);
     e.dispatch(Command::Undo).unwrap();
     assert!(!e.scene.render.direct_caustics.enabled);
-    for bad in [0, 100_000_001] {
-        let mut s = on.clone();
-        s.direct_caustics.total_photons = bad;
-        assert!(e.dispatch(Command::SetRenderSettings(s)).is_err());
-    }
-    let mut s = on;
-    s.direct_caustics.local_photons = 0;
-    assert!(e.dispatch(Command::SetRenderSettings(s)).is_err());
 }
 
 /// A light's Affect Caustics is one undo step, kept 0..1, and saved.
@@ -318,20 +312,6 @@ fn global_illumination_rows_save_and_reopen() {
         ambient_intensity: 0.25,
         ambient_color: [1.0, 0.5, 0.25],
         indirect: false,
-        indirect_samples: 32,
-        indirect_range: 4.0,
-        indirect_sss: IndirectSss::Both,
-        indirect_volumetrics: true,
-        environment_importance: false,
-        environment_samples: 512,
-        irradiance: IrradianceCaching {
-            enabled: false,
-            usage: IrradianceUsage::SecondBounce,
-            samples: 128,
-            rate: 1.5,
-            ratio: 3.0,
-            walkthrough: true,
-        },
     };
     let on = RenderSettings {
         gi: gi.clone(),
@@ -352,7 +332,7 @@ fn global_illumination_rows_save_and_reopen() {
             ..gi.clone()
         },
         GlobalIllumination {
-            environment_samples: 0,
+            ambient_color: [-1.0, 0.0, 0.0],
             ..gi.clone()
         },
     ] {

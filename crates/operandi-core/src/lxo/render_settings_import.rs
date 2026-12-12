@@ -5,7 +5,7 @@
 //! show are read; the rest keep Operandi's starting values.
 use super::phase1::{RawItem, number, text};
 use crate::render_outputs::{ExposureControl, OutputSettings, ToneMap};
-use crate::render_settings::{Caustics, IndirectSss, IrradianceUsage, PixelFilter, RenderSettings};
+use crate::render_settings::{Caustics, PixelFilter, RenderSettings};
 use std::collections::BTreeMap;
 
 /// Frame Width / Height bound (RI-F03).
@@ -171,77 +171,39 @@ fn sampling_rows(r: &RawItem, s: &mut RenderSettings) {
     };
 }
 
-/// The Global Illumination tab's kept rows and Direct Caustics
-/// (RS-L63..L87). Ambient light and Indirect Illumination's switch are
-/// left alone: the path tracer ignores them (Research render test
-/// 2026-12-12), so applying them would change the picture.
+/// Direct Caustics (RS-L84). Ambient light and Indirect Illumination's
+/// switch are left alone: the path tracer ignores them (Research render
+/// test 2026-12-12), so applying them would change the picture. The
+/// older renderer's rows (photons, irradiance cache, per-kind samples)
+/// have nothing in Operandi to go to and are skipped (Jason 2026-12-12).
 fn gi_rows(r: &RawItem, s: &mut RenderSettings) {
-    let (g, dc) = (&mut s.gi, &mut s.direct_caustics);
-    let set_count = |key: &str, field: &mut u32| {
-        if let Some(n) = count(r, key) {
-            *field = n;
-        }
-    };
-    set_count("globRays", &mut g.indirect_samples);
-    set_count("envRays", &mut g.environment_samples);
-    set_count("irrRays", &mut g.irradiance.samples);
-    set_count("causTotal", &mut dc.total_photons);
-    set_count("causLocal", &mut dc.local_photons);
-    for (key, on) in [
-        ("globVols", &mut g.indirect_volumetrics),
-        ("envSample", &mut g.environment_importance),
-        ("irrCache", &mut g.irradiance.enabled),
-        ("irrWalk", &mut g.irradiance.walkthrough),
-        ("causEnable", &mut dc.enabled),
-        ("causWalk", &mut dc.walkthrough),
-    ] {
-        if let Some(b) = flag(r, key) {
-            *on = b;
-        }
+    if let Some(on) = flag(r, "causEnable") {
+        s.direct_caustics.enabled = on;
     }
-    for (key, value) in [
-        ("globRange", &mut g.indirect_range),
-        ("irrRate", &mut g.irradiance.rate),
-        ("irrRatio", &mut g.irradiance.ratio),
-    ] {
-        if let Some(n) = number(r, key) {
-            *value = n;
-        }
-    }
-    g.indirect_sss = match text(r, "globSubs") {
-        Some("none") => IndirectSss::None,
-        Some("giaffectsss") => IndirectSss::IndirectAffectsSss,
-        Some("sssaffectgi") => IndirectSss::SssAffectsIndirect,
-        Some("both") => IndirectSss::Both,
-        _ => g.indirect_sss,
-    };
-    g.irradiance.usage = match text(r, "irrUsage") {
-        Some("first") => IrradianceUsage::FirstBounce,
-        Some("second") => IrradianceUsage::SecondBounce,
-        Some("both") => IrradianceUsage::FirstAndSecondBounces,
-        _ => g.irradiance.usage,
-    };
 }
 
-/// Import report lines (imports skip + report rule; RS-L91..L96).
+/// Import report lines (imports skip + report rule; RS-L91..L96): what a
+/// file on the older renderer asks for that nothing in Operandi does.
 fn not_reproduced(r: &RawItem) -> Vec<String> {
     let mut notes = Vec::new();
     if !legacy_renderer(r) {
         return notes;
     }
+    let mut skip = |what: &str| notes.push(format!("Render settings: {what} skipped"));
     if flag(r, "globEnable") == Some(false) {
-        notes.push("Render settings: Indirect Illumination off not reproduced".to_owned());
+        skip("Indirect Illumination off");
         if number(r, "ambRad").is_some_and(|a| a > 0.0) {
-            notes.push("Render settings: ambient light not reproduced".to_owned());
+            skip("ambient light");
         }
     }
     if number(r, "globRange").is_some_and(|d| d > 0.0) {
-        notes.push("Render settings: indirect Range not reproduced".to_owned());
+        skip("indirect Range");
     }
     if flag(r, "irrCache") == Some(true) {
-        notes.push(
-            "Render settings: irradiance caching ignored (Cycles traces every bounce)".to_owned(),
-        );
+        skip("irradiance caching (Cycles traces every bounce)");
+    }
+    if flag(r, "causEnable") == Some(true) {
+        skip("photon counts (Cycles traces caustics without photons)");
     }
     notes
 }
@@ -379,20 +341,7 @@ mod tests {
             (PixelFilter::BlackmanHarris, 1.5)
         );
         assert!(s.direct_caustics.enabled);
-        assert_eq!(s.direct_caustics.total_photons, 5000);
-        assert_eq!(s.direct_caustics.local_photons, 64);
         let g = &s.gi;
-        assert_eq!(g.indirect_samples, 32);
-        assert_eq!(g.indirect_range, 2.);
-        assert_eq!(g.indirect_sss, IndirectSss::Both);
-        assert!(g.indirect_volumetrics && !g.environment_importance);
-        assert_eq!(g.environment_samples, 128);
-        assert!(!g.irradiance.enabled && g.irradiance.walkthrough);
-        assert_eq!(g.irradiance.usage, IrradianceUsage::FirstBounce);
-        assert_eq!(
-            (g.irradiance.samples, g.irradiance.rate, g.irradiance.ratio),
-            (512, 4., 2.)
-        );
         assert!(g.indirect && g.ambient_intensity == 0., "not applied");
     }
 
@@ -404,10 +353,11 @@ mod tests {
             ("ambRad", n(0.5)),
             ("globRange", n(3.)),
             ("irrCache", n(1.)),
+            ("causEnable", n(1.)),
         ]);
         let mut s = RenderSettings::new_scene();
         let notes = settings(&items, &mut s);
-        assert_eq!(notes.len(), 4, "{notes:?}");
+        assert_eq!(notes.len(), 5, "{notes:?}");
         assert!(s.gi.indirect);
     }
 
