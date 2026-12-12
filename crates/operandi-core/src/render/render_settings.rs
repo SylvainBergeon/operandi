@@ -11,6 +11,11 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub use crate::render::global_illumination::{
+    GlobalIllumination, IndirectSss, IrradianceCaching, IrradianceUsage, MAX_AMBIENT_INTENSITY,
+    MAX_GI_SAMPLES,
+};
+
 /// Samples an old scene without a samples row renders with (the
 /// renderer's earlier fixed value).
 pub const DEFAULT_SAMPLES: u32 = 16;
@@ -139,6 +144,11 @@ pub struct RenderSettings {
     /// of files while they are the defaults).
     #[serde(skip_serializing_if = "DirectCaustics::is_default")]
     pub direct_caustics: DirectCaustics,
+    /// The Global Illumination tab's ambient, indirect, environment and
+    /// irradiance rows (global_illumination.rs). Native version 120; left
+    /// out of files while they are the defaults.
+    #[serde(skip_serializing_if = "GlobalIllumination::is_default")]
+    pub gi: GlobalIllumination,
     /// Preview tab, Convergence Target (RI-P01) as a fraction: the Preview
     /// stops at this share of its sample target. Never used by F9.
     pub preview_convergence: f64,
@@ -260,6 +270,7 @@ impl Default for RenderSettings {
             max_radiance: 10.0,
             caustics: Caustics::Both,
             direct_caustics: DirectCaustics::default(),
+            gi: GlobalIllumination::default(),
             // Older scenes' Preview ran to its full sample target with no
             // time limit.
             preview_convergence: 1.0,
@@ -324,6 +335,7 @@ impl RenderSettings {
         if !(1..=MAX_LOCAL_PHOTONS).contains(&dc.local_photons) {
             return Err(format!("Local Photons must be 1 to {MAX_LOCAL_PHOTONS}"));
         }
+        self.gi.validate()?;
         if !(self.preview_convergence.is_finite()
             && (0.0..=1.0).contains(&self.preview_convergence))
         {
@@ -370,6 +382,7 @@ impl RenderSettings {
             denoise: self.denoise,
             adaptive_threshold: self.adaptive_threshold,
             direct_caustics: self.direct_caustics.clone(),
+            gi: self.gi.clone(),
             renderer: self.renderer.clone(),
             renderer_settings: self.renderer_settings.clone(),
             ..Self::default()
@@ -393,9 +406,22 @@ impl RenderSettings {
     /// cuts a kind short (RI-B02: the spec's "+ 1" left out so old scenes
     /// keep Cycles' 7).
     pub fn max_bounces(&self) -> u32 {
+        // Indirect Illumination off cuts diffuse bounces (`diffuse_bounces`)
+        // but not the total limit, which reflection and refraction share.
         self.diffuse_depth
             .max(self.reflection_depth)
             .max(self.refraction_depth)
+    }
+
+    /// The diffuse bounce limit Cycles renders with: Diffuse Depth, or 0
+    /// while Indirect Illumination is off (GI tab). The GI tab's Bounces
+    /// row is Diffuse Depth itself (plan J1).
+    pub fn diffuse_bounces(&self) -> u32 {
+        if self.gi.indirect {
+            self.diffuse_depth
+        } else {
+            0
+        }
     }
 }
 

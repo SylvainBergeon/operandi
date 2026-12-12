@@ -509,6 +509,18 @@ pub const RENDER_FIELDS: &[(&str, &str)] = &[
         "Walkthrough Mode (default false); kept, doesn't change the render",
     ),
     (
+        "ambient_intensity",
+        "GI tab Ambient Intensity, W/sr/m2: even light from every direction, unseen by the camera (default 0)",
+    ),
+    (
+        "ambient_color",
+        "GI tab Ambient Color [r, g, b] linear (default [1, 1, 1])",
+    ),
+    (
+        "indirect_illumination",
+        "bool: GI tab Indirect Illumination; false cuts bounced light off matte surfaces (default true). Its Bounces is diffuse_depth",
+    ),
+    (
         "exposure",
         "Final Color output's exposure control: White Level or Photographic",
     ),
@@ -601,6 +613,9 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "total_photons": r.direct_caustics.total_photons,
         "local_photons": r.direct_caustics.local_photons,
         "walkthrough": r.direct_caustics.walkthrough,
+        "ambient_intensity": r.gi.ambient_intensity,
+        "ambient_color": r.gi.ambient_color,
+        "indirect_illumination": r.gi.indirect,
         "bloom": r.post.bloom.enabled,
         "bloom_threshold": r.post.bloom.threshold,
         "bloom_intensity": r.post.bloom.intensity,
@@ -623,6 +638,23 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "units": units(RENDER_FIELDS),
         "note": "Without a camera, renders use the viewport's size. render's width/height/samples override these for one render.",
     }))
+}
+
+/// `render_settings_set`'s Global Illumination tab fields.
+fn set_gi<'a>(
+    gi: &mut operandi_core::render_settings::GlobalIllumination,
+    get: &impl Fn(&str) -> Option<&'a Value>,
+) -> Result<()> {
+    if let Some(v) = get("ambient_intensity") {
+        gi.ambient_intensity = number("ambient_intensity", v)?;
+    }
+    if let Some(v) = get("ambient_color") {
+        gi.ambient_color = rgb("ambient_color", v)?;
+    }
+    if let Some(v) = get("indirect_illumination") {
+        gi.indirect = flag("indirect_illumination", v)?;
+    }
+    Ok(())
 }
 
 /// `render_settings_set`: one "Render Settings" undo step.
@@ -676,6 +708,7 @@ pub fn render_settings_set(e: &mut Editor, args: &Map<String, Value>) -> Result<
     if let Some(v) = get("walkthrough") {
         s.direct_caustics.walkthrough = flag("walkthrough", v)?;
     }
+    set_gi(&mut s.gi, &get)?;
     let (b, g) = (&mut s.post.bloom, &mut s.post.glare);
     if let Some(v) = get("bloom") {
         b.enabled = flag("bloom", v)?;

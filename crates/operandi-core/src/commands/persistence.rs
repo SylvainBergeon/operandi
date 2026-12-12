@@ -21,7 +21,16 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = TRANSFORM_STACK_VERSION;
+const CURRENT_VERSION: u32 = GI_TAB_VERSION;
+
+/// Version 120: the Render item's Global Illumination rows (ambient,
+/// indirect, environment and irradiance; global_illumination.rs). A v119
+/// build would refuse the unknown `gi` field.
+const GI_TAB_VERSION: u32 = 120;
+
+fn has_gi_tab_rows(scene: &Scene) -> bool {
+    !scene.render.gi.is_default()
+}
 
 /// Version 119: an item's transform stack with added Position, Rotation
 /// or Scale entries (#1074, transform_stack.rs). A v118 build would drop
@@ -1352,7 +1361,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 22] = [
+    let checks: [(VersionCheck, u32); 23] = [
+        (has_gi_tab_rows, GI_TAB_VERSION),
         (has_transform_stack, TRANSFORM_STACK_VERSION),
         (has_locked_channels, CHANNEL_LOCK_VERSION),
         (has_liquid_quality_settings, LIQUID_QUALITY_VERSION),
@@ -2106,6 +2116,11 @@ fn settle_document(
 /// Refuses a file that says it is older than the features it holds
 /// (versions 52, 55 and 76 onwards; decode_document checks the rest).
 fn check_newer_features(doc: &Document) -> Result<()> {
+    if doc.version < GI_TAB_VERSION && has_gi_tab_rows(&doc.scene) {
+        return Err(format!(
+            "Global Illumination rows require native version {GI_TAB_VERSION}"
+        ));
+    }
     if doc.version < TRANSFORM_STACK_VERSION && has_transform_stack(&doc.scene) {
         return Err(format!(
             "Transform stacks require native version {TRANSFORM_STACK_VERSION}"

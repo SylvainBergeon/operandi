@@ -7,7 +7,8 @@ use crate::shading_panel::ShaderKey;
 use crate::tests::{box_app, draw, pointer};
 use crate::*;
 
-const SIZE: Vec2 = vec2(1440., 900.);
+// Tall enough for the whole Global Illumination tab.
+const SIZE: Vec2 = vec2(1440., 1400.);
 
 fn app() -> (Operandi, Context) {
     let mut a = box_app();
@@ -228,6 +229,17 @@ fn global_illumination_tab_turns_direct_caustics_on() {
     a.properties_tab = crate::render_item_ui::GI_TAB.into();
     let rects = field_rects(&mut a, &ctx);
     for label in [
+        "Ambient Intensity",
+        "Indirect Samples",
+        "Bounces",
+        "Range",
+        "Indirect SSS",
+        "Indirect Volumetrics",
+        "Environment Samples",
+        "Irradiance Usage",
+        "Irradiance Samples",
+        "Irradiance Rate",
+        "Irradiance Ratio",
         "Direct Caustics",
         "Total Photons",
         "Local Photons",

@@ -2,7 +2,10 @@
 //! old-scene values, Denoise on the Final Color output (RI-Q05), the frame
 //! size and the camera override, invalid values, undo and save/reopen.
 use operandi_core::camera_light_defaults::RENDER_FRAME;
-use operandi_core::render_settings::{Caustics, DirectCaustics, RenderSettings};
+use operandi_core::render_settings::{
+    Caustics, DirectCaustics, GlobalIllumination, IndirectSss, IrradianceCaching, IrradianceUsage,
+    RenderSettings,
+};
 use operandi_core::*;
 
 /// What `Operandi::initialize_new_document` builds.
@@ -85,6 +88,7 @@ fn every_row_saves_and_reopens() {
         max_radiance: 0.0,
         caustics: Caustics::RefractionOnly,
         direct_caustics: Default::default(),
+        gi: Default::default(),
         preview_convergence: 0.5,
         preview_time_limit: 0.25,
         post: Default::default(),
@@ -295,4 +299,76 @@ fn affect_caustics_edits_undo_and_save() {
     assert!(e.dispatch(edit(1.5)).is_err());
     e.dispatch(Command::Undo).unwrap();
     assert_eq!(caustics(&e), 1.0);
+}
+
+/// Global Illumination tab (mapping plan 2026-12-12): its rows save and
+/// reopen at version 120, are left out of files at their defaults (old
+/// scenes keep their version and render), an older-version file holding
+/// them is refused, and bad values are refused.
+#[test]
+fn global_illumination_rows_save_and_reopen() {
+    let mut e = new_scene();
+    let plain = persistence::encode(&e.scene).unwrap();
+    assert!(!String::from_utf8_lossy(&plain).contains("\"gi\""));
+    let back = persistence::decode(&plain).unwrap();
+    assert!(back.render.gi.is_default());
+    let gi = GlobalIllumination {
+        ambient_intensity: 0.25,
+        ambient_color: [1.0, 0.5, 0.25],
+        indirect: false,
+        indirect_samples: 32,
+        indirect_range: 4.0,
+        indirect_sss: IndirectSss::Both,
+        indirect_volumetrics: true,
+        environment_importance: false,
+        environment_samples: 512,
+        irradiance: IrradianceCaching {
+            enabled: false,
+            usage: IrradianceUsage::SecondBounce,
+            samples: 128,
+            rate: 1.5,
+            ratio: 3.0,
+            walkthrough: true,
+        },
+    };
+    let on = RenderSettings {
+        gi: gi.clone(),
+        ..e.scene.render.clone()
+    };
+    e.dispatch(Command::SetRenderSettings(on.clone())).unwrap();
+    let bytes = persistence::encode(&e.scene).unwrap();
+    assert_eq!(version(&bytes), 120);
+    let back = persistence::decode(&bytes).unwrap();
+    assert_eq!(back.render, on);
+    let err = persistence::decode(&as_version(&bytes, 119)).unwrap_err();
+    assert!(err.contains("version 120"), "{err}");
+    e.dispatch(Command::Undo).unwrap();
+    assert!(e.scene.render.gi.is_default());
+    for bad in [
+        GlobalIllumination {
+            ambient_intensity: -1.0,
+            ..gi.clone()
+        },
+        GlobalIllumination {
+            environment_samples: 0,
+            ..gi.clone()
+        },
+    ] {
+        let s = RenderSettings {
+            gi: bad,
+            ..on.clone()
+        };
+        assert!(e.dispatch(Command::SetRenderSettings(s)).is_err());
+    }
+}
+
+/// Indirect Illumination off cuts diffuse bounces only; Bounces is
+/// Diffuse Depth itself (plan J1).
+#[test]
+fn indirect_illumination_off_cuts_diffuse_bounces() {
+    let mut r = RenderSettings::new_scene();
+    assert_eq!(r.diffuse_bounces(), r.diffuse_depth);
+    r.gi.indirect = false;
+    assert_eq!(r.diffuse_bounces(), 0);
+    assert_eq!(r.max_bounces(), 8, "reflection and refraction keep theirs");
 }
