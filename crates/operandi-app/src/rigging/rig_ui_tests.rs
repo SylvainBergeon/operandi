@@ -334,3 +334,39 @@ fn schematic_uses_the_editable_frame_bindings_without_moving_the_camera() {
     assert_eq!(a.camera.distance, before.distance);
     assert_eq!(a.editor.history.undo.len(), history);
 }
+
+/// #1193: the Math node's menu line changes its operation, and only a
+/// Math node gets the Operation entries.
+#[test]
+fn the_math_node_menu_sets_the_operation() {
+    let mut a = box_app();
+    a.editor.scene.new_mesh().unwrap();
+    let b = a.editor.scene.items.last().unwrap().id;
+    a.execute(&format!("operandi.rig.modifierAdd kind:math item:{b}"));
+    let m = a.editor.scene.animation.rig.pieces[0].id;
+    let op = |a: &Operandi| {
+        operandi_core::rig::math_op(a.editor.scene.animation.rig.piece(m).unwrap()).to_owned()
+    };
+    assert_eq!(op(&a), "add");
+    a.schematic_run(vec![crate::schematic_ui::math_op_line(
+        &m.to_string(),
+        "subtract",
+    )]);
+    assert_eq!(op(&a), "subtract");
+    a.execute("Undo");
+    assert_eq!(op(&a), "add");
+    // The menu: nothing for a non-Math piece, entries (no pick yet) for Math.
+    a.execute(&format!("operandi.rig.modifierAdd kind:clamp item:{b}"));
+    let clamp = a.editor.scene.animation.rig.pieces[1].id;
+    let ctx = Context::default();
+    let mut lines = Vec::new();
+    let mut picked = (true, true);
+    let _ = ctx.run(Default::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            picked.0 = a.schematic_math_menu(ui, &clamp.to_string(), &mut lines);
+            picked.1 = a.schematic_math_menu(ui, &m.to_string(), &mut lines);
+        });
+    });
+    assert_eq!(picked, (false, false));
+    assert!(lines.is_empty());
+}

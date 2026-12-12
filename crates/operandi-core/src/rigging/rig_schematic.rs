@@ -24,7 +24,7 @@ pub struct Node {
     /// Pieces: the kind (`position`, `link`, `mod.expression`...).
     pub kind: Option<String>,
     /// A second header line saying what this node does when its kind
-    /// alone doesn't: an expression's formula.
+    /// alone doesn't: an expression's formula, a Math node's operation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     /// Input ports (channels for items; inputs for pieces).
@@ -122,6 +122,20 @@ pub fn build_with_drivers(scene: &Scene, catalog: &Catalog) -> Schematic {
     out
 }
 
+/// A piece node's second header line (`Node::detail`).
+fn piece_detail(p: &Piece) -> Option<String> {
+    match p.kind.as_str() {
+        "mod.expression" => p
+            .names
+            .get("expr")
+            .map(|x| x.trim().to_owned())
+            .filter(|x| !x.is_empty()),
+        // #1193: which operation, so a Math node doesn't read as "+" only.
+        "mod.math" => Some(rig::math_formula(rig::math_op(p)).to_owned()),
+        _ => None,
+    }
+}
+
 fn build_rig(scene: &Scene) -> Schematic {
     let broken = crate::rig_eval::broken_pieces(scene);
     let mut item_ports: BTreeMap<u64, (Vec<String>, Vec<String>, bool, bool)> = BTreeMap::new();
@@ -139,10 +153,7 @@ fn build_rig(scene: &Scene) -> Schematic {
             id: p.id,
             piece: true,
             kind: Some(p.kind.clone()),
-            detail: (p.kind == "mod.expression")
-                .then(|| p.names.get("expr").map(|x| x.trim().to_owned()))
-                .flatten()
-                .filter(|x| !x.is_empty()),
+            detail: piece_detail(p),
             inputs: Vec::new(),
             outputs: vec!["out".into()],
             broken: broken.contains(&p.id) || p.is_missing(),

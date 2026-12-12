@@ -290,6 +290,24 @@ fn place_arg<'a>(places: impl IntoIterator<Item = (&'a String, &'a [f32; 2])>) -
 }
 
 /// The name an unsaved page is saved under.
+/// A Math operation's name in the Schematic's menu (#1193).
+fn math_op_label(op: &str) -> &'static str {
+    match op {
+        "subtract" => "Subtract",
+        "multiply" => "Multiply",
+        "divide" => "Divide",
+        "min" => "Minimum",
+        "max" => "Maximum",
+        "power" => "Power",
+        _ => "Add",
+    }
+}
+
+/// The line that sets Math piece `id`'s operation to `op` (#1193).
+pub(crate) fn math_op_line(id: &str, op: &str) -> String {
+    format!("operandi.rig.modifierSet piece:{id} op:{op}")
+}
+
 fn page_name(page: PageId) -> &'static str {
     match page {
         PageId::Unplaced => "Unplaced",
@@ -1411,6 +1429,9 @@ impl Operandi {
                 .show(ui.ctx(), |ui| {
                     egui::Frame::menu(ui.style()).show(ui, |ui| {
                         if let Some(id) = key.strip_prefix("piece:") {
+                            if self.schematic_math_menu(ui, id, lines) {
+                                close = true;
+                            }
                             if ui
                                 .button("Delete Piece")
                                 .on_hover_text("Delete the rig piece and its wires from the scene\noperandi.rig.remove")
@@ -1487,6 +1508,47 @@ impl Operandi {
                 self.schematic.menu = None;
             }
         }
+    }
+
+    /// #1193: a Math node's operations at the top of its right-click
+    /// menu, the current one ticked (UIC-07). Picking one runs
+    /// `operandi.rig.modifierSet op:` (one undo step). Returns whether
+    /// one was picked; other pieces show nothing here.
+    pub(crate) fn schematic_math_menu(
+        &self,
+        ui: &mut Ui,
+        id: &str,
+        lines: &mut Vec<String>,
+    ) -> bool {
+        let Some(piece) = id
+            .parse::<u64>()
+            .ok()
+            .and_then(|id| self.editor.scene.animation.rig.piece(id))
+            .filter(|p| p.kind == "mod.math")
+        else {
+            return false;
+        };
+        let current = operandi_core::rig::math_op(piece);
+        let mut picked = false;
+        ui.label(egui::RichText::new("Operation").weak());
+        for &op in operandi_core::rig::MATH_OPS {
+            // UIC-04: every entry has a tooltip (with its command line).
+            if ui
+                .selectable_label(op == current, math_op_label(op))
+                .on_hover_text(format!(
+                    "Out = {}\noperandi.rig.modifierSet piece:{id} op:{op}",
+                    operandi_core::rig::math_formula(op)
+                ))
+                .clicked()
+            {
+                if op != current {
+                    lines.push(math_op_line(id, op));
+                }
+                picked = true;
+            }
+        }
+        ui.separator();
+        picked
     }
 
     fn schematic_channel_picker(&mut self, ui: &Ui, lines: &mut Vec<String>) {

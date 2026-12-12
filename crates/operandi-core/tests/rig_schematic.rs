@@ -125,3 +125,64 @@ fn rg02_broken_pieces_show_as_broken_nodes() {
     let s = rig_schematic::build(&e.scene);
     assert_eq!(s.nodes.iter().filter(|n| n.broken).count(), 2);
 }
+
+/// #1193: a Math node says which operation it does, and the operation
+/// can be changed (one undo step).
+#[test]
+fn a_math_node_shows_and_changes_its_operation() {
+    let mut e = Editor::default();
+    let a = item(&mut e);
+    let b = item(&mut e);
+    ok(
+        &mut e,
+        &format!("operandi.rig.modifierAdd kind:math item:{b}"),
+    );
+    let m = e.scene.animation.rig.pieces[0].id;
+    ok(
+        &mut e,
+        &format!(
+            "operandi.rig.modifierSet piece:{m} inputs:A={a}:pos.X,B={a}:pos.Y output:{b}:pos.Z"
+        ),
+    );
+    let detail = |e: &Editor| {
+        rig_schematic::build(&e.scene)
+            .nodes
+            .into_iter()
+            .find(|n| n.key == format!("piece:{m}"))
+            .and_then(|n| n.detail)
+    };
+    assert_eq!(detail(&e).as_deref(), Some("A + B"), "add by default");
+    {
+        let t = &mut e.scene.item_mut(a).unwrap().transform.translation;
+        (t.x, t.y) = (3., 4.);
+    }
+    let z = |e: &Editor| {
+        e.evaluated(evaluate::Purpose::Final)
+            .item(b)
+            .unwrap()
+            .transform
+            .translation
+            .z
+    };
+    assert_eq!(z(&e), 7.);
+    ok(
+        &mut e,
+        &format!("operandi.rig.modifierSet piece:{m} op:multiply"),
+    );
+    assert_eq!(detail(&e).as_deref(), Some("A × B"));
+    assert_eq!(z(&e), 12.);
+    ok(
+        &mut e,
+        &format!("operandi.rig.modifierSet piece:{m} op:power"),
+    );
+    assert_eq!(detail(&e).as_deref(), Some("A ^ B"));
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(detail(&e).as_deref(), Some("A × B"), "one undo step");
+    assert!(
+        line(
+            &mut e,
+            &format!("operandi.rig.modifierSet piece:{m} op:modulo")
+        )
+        .is_err()
+    );
+}
