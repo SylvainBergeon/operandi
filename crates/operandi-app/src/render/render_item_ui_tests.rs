@@ -7,8 +7,7 @@ use crate::shading_panel::ShaderKey;
 use crate::tests::{box_app, draw, pointer};
 use crate::*;
 
-// Tall enough for the whole Global Illumination tab.
-const SIZE: Vec2 = vec2(1440., 1400.);
+const SIZE: Vec2 = vec2(1440., 900.);
 
 fn app() -> (Operandi, Context) {
     let mut a = box_app();
@@ -230,26 +229,19 @@ fn global_illumination_tab_turns_direct_caustics_on() {
     let rects = field_rects(&mut a, &ctx);
     for label in [
         "Ambient Intensity",
-        "Indirect Samples",
+        "Enable",
         "Bounces",
-        "Range",
-        "Indirect SSS",
-        "Indirect Volumetrics",
-        "Environment Samples",
-        "Irradiance Usage",
-        "Irradiance Samples",
-        "Irradiance Rate",
-        "Irradiance Ratio",
         "Direct Caustics",
-        "Total Photons",
-        "Local Photons",
-        "Walkthrough Mode",
         "Indirect Caustics",
     ] {
         assert!(
             rects.contains_key(label),
             "GI tab misses {label}: {rects:?}"
         );
+    }
+    // Rows nothing renders with have no row (Jason 2026-12-12).
+    for label in ["Total Photons", "Irradiance Samples", "Indirect Samples"] {
+        assert!(!rects.contains_key(label), "{label} is shown");
     }
     assert!(!a.editor.scene.render.direct_caustics.enabled);
     let steps = a.editor.history.undo.len();

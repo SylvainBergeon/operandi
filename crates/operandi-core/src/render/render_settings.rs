@@ -11,10 +11,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub use crate::render::global_illumination::{
-    GlobalIllumination, IndirectSss, IrradianceCaching, IrradianceUsage, MAX_AMBIENT_INTENSITY,
-    MAX_GI_SAMPLES,
-};
+pub use crate::render::global_illumination::{GlobalIllumination, MAX_AMBIENT_INTENSITY};
 
 /// Samples an old scene without a samples row renders with (the
 /// renderer's earlier fixed value).
@@ -74,41 +71,18 @@ impl Caustics {
     }
 }
 
-/// Total Photons a Direct Caustics section starts with (Direct Caustics
-/// spec v1).
-pub const DEFAULT_TOTAL_PHOTONS: u32 = 100_000;
-/// Local Photons it starts with.
-pub const DEFAULT_LOCAL_PHOTONS: u32 = 32;
-/// Most Total Photons the panel takes.
-pub const MAX_TOTAL_PHOTONS: u32 = 100_000_000;
-/// Most Local Photons the panel takes.
-pub const MAX_LOCAL_PHOTONS: u32 = 10_000;
-
-/// The Global Illumination tab's Caustics section (Direct Caustics spec
-/// v1): caustics cast by the scene's own lights through glass. Operandi
-/// renders them with Cycles' manifold next event estimation, not photons,
-/// so Total Photons, Local Photons and Walkthrough Mode are stored only
-/// (provisional, DC-Q02).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+/// The Global Illumination tab's Direct Caustics switch (Direct Caustics
+/// spec v1): caustics cast by the scene's own lights through glass,
+/// rendered with Cycles' manifold next event estimation. Files from
+/// before 2026-12-12 also hold photon counts and Walkthrough Mode, which
+/// nothing renders with: they are read past and dropped (Jason: no
+/// values nothing backs).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DirectCaustics {
     /// Direct Caustics: lights with Affect Caustics above 0 cast caustics
     /// through see-through Glass onto the other surfaces.
     pub enabled: bool,
-    pub total_photons: u32,
-    pub local_photons: u32,
-    pub walkthrough: bool,
-}
-
-impl Default for DirectCaustics {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            total_photons: DEFAULT_TOTAL_PHOTONS,
-            local_photons: DEFAULT_LOCAL_PHOTONS,
-            walkthrough: false,
-        }
-    }
 }
 
 impl DirectCaustics {
@@ -140,12 +114,12 @@ pub struct RenderSettings {
     pub max_radiance: f64,
     /// Indirect Caustics (RI-S11).
     pub caustics: Caustics,
-    /// Direct Caustics and its photon rows (native version 46; left out
+    /// Direct Caustics (native version 46; left out
     /// of files while they are the defaults).
     #[serde(skip_serializing_if = "DirectCaustics::is_default")]
     pub direct_caustics: DirectCaustics,
-    /// The Global Illumination tab's ambient, indirect, environment and
-    /// irradiance rows (global_illumination.rs). Native version 122; left
+    /// The Global Illumination tab's ambient and indirect rows
+    /// (global_illumination.rs). Native version 122; left
     /// out of files while they are the defaults.
     #[serde(skip_serializing_if = "GlobalIllumination::is_default")]
     pub gi: GlobalIllumination,
@@ -327,13 +301,6 @@ impl RenderSettings {
         }
         if !(self.max_radiance.is_finite() && self.max_radiance >= 0.0) {
             return Err("Maximum Radiance must be 0 or more".into());
-        }
-        let dc = &self.direct_caustics;
-        if !(1..=MAX_TOTAL_PHOTONS).contains(&dc.total_photons) {
-            return Err(format!("Total Photons must be 1 to {MAX_TOTAL_PHOTONS}"));
-        }
-        if !(1..=MAX_LOCAL_PHOTONS).contains(&dc.local_photons) {
-            return Err(format!("Local Photons must be 1 to {MAX_LOCAL_PHOTONS}"));
         }
         self.gi.validate()?;
         if !(self.preview_convergence.is_finite()
