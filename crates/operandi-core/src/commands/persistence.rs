@@ -21,7 +21,15 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = GI_TAB_VERSION;
+const CURRENT_VERSION: u32 = PIXEL_FILTER_VERSION;
+
+/// Version 123: the Render item's Antialiasing Filter and Filter Width
+/// when they leave Gaussian 1.5 px (RS-S05).
+const PIXEL_FILTER_VERSION: u32 = 123;
+
+fn has_pixel_filter_rows(scene: &Scene) -> bool {
+    scene.render.has_pixel_filter_rows()
+}
 
 /// Version 121: Haul column assignments (Channel Haul, CHL-183;
 /// haul_assign.rs). A v120 build would forget them.
@@ -1381,7 +1389,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 25] = [
+    let checks: [(VersionCheck, u32); 26] = [
+        (has_pixel_filter_rows, PIXEL_FILTER_VERSION),
         (has_gi_tab_rows, GI_TAB_VERSION),
         (has_haul_assignments, HAUL_ASSIGNMENTS_VERSION),
         (has_generator_limits, GENERATOR_LIMIT_VERSION),
@@ -2137,8 +2146,14 @@ fn settle_document(
 
 /// `check_newer_features` for the Render item's rows (version 122 on).
 fn check_newer_render_rows(doc: &Document) -> Result<()> {
-    let rows: [(VersionCheck, u32, &str); 1] =
-        [(has_gi_tab_rows, GI_TAB_VERSION, "Global Illumination rows")];
+    let rows: [(VersionCheck, u32, &str); 2] = [
+        (
+            has_pixel_filter_rows,
+            PIXEL_FILTER_VERSION,
+            "Antialiasing Filter rows",
+        ),
+        (has_gi_tab_rows, GI_TAB_VERSION, "Global Illumination rows"),
+    ];
     match rows
         .into_iter()
         .find(|(has, version, _)| doc.version < *version && has(&doc.scene))
