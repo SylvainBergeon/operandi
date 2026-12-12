@@ -999,6 +999,13 @@ used in the app; `primitive_add` always starts from the Reset values.
 - **`operandi.channel.lock`** — Lock or unlock channels, one undo step. A locked channel refuses value edits (item.channel, transform.channel, userChannelSet); reading and keying stay allowed.
   - `channels` (string): item:name,... (default the channel selection, UIC-119).
   - `lock` (boolean): true locks, false unlocks; left out it toggles (locks unless every channel is locked).
+- **`operandi.channel.haulAssign`** — Assign a mouse button and direction to channels for Channel Haul, one undo step (Assign Hauling); none when nothing changes. A channel with no assignment hauls with the left button sideways.
+  - `channels` (string): item:name,... (default the channel selection, UIC-119).
+  - `button` (string, required): left, middle or right.
+  - `axis` (string, required): sideways or up.
+- **`operandi.channel.haulClear`** — Clear the Channel Haul assignments of the named channels (channels:), or of every channel of the named items (items:), one undo step (Clear Hauling); none when nothing changes.
+  - `channels` (string): item:name,...
+  - `items` (string): Item ids, comma separated; clears every assignment on those items.
 - **`operandi.channel.selectItems`** — Select the items that drive (direction:input) or are driven by (direction:output) the channels, from the rig's pieces and channel links.
   - `direction` (string, required): input or output.
   - `channels` (string): item:name,... (default the channel selection, UIC-119).

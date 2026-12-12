@@ -387,6 +387,8 @@ mod group_material_extras;
 mod grow_shrink_keeps_tool;
 #[path = "haul.rs"]
 mod haul;
+#[path = "haul_assignments.rs"]
+mod haul_assignments;
 #[path = "heat_geodesic.rs"]
 mod heat_geodesic;
 #[path = "heavy_mesh_bench.rs"]

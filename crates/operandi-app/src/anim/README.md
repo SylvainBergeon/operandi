@@ -28,6 +28,9 @@ are in core's [`anim/`](../../../operandi-core/src/anim/README.md).
   locked and driven rows, and `channels_list_run` (a frame's edits as one
   undo step). Locks come from `operandi.channel.lock` (core `channel_lock.rs`).
 - `channel_links_ui.rs`: Channel Links (driven and driver).
+- `channel_haul_ui.rs`: the Channel Haul tool's start command, Tool
+  Properties rows and C key; `channels_list_haul.rs` is the Haul column
+  (assignments live in the scene: core `haul_assign.rs`).
 - `clip_picker.rs`, `playblast_output.rs`, `anim_switch.rs`.
 - `playblast_alpha.rs`: transparent Playblast reads the posed 3D view's
   GPU target. The recorded view must draw each pose before readback.

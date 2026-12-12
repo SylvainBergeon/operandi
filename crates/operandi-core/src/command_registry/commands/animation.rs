@@ -370,6 +370,31 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.channel.lock channels:5:rot.Y lock:true"),
+    script("operandi.channel.haulAssign", Items, "Assign Hauling (CHL-183): gives channels a mouse button and direction for Channel Haul.")
+        .on_editor(
+            "Assign a mouse button and direction to channels for Channel Haul, one undo step (Assign Hauling); none when nothing changes. A channel with no assignment hauls with the left button sideways.",
+            &[
+            jopt("channels", "string", "item:name,... (default the channel selection, UIC-119)."),
+            jreq("button", "string", "left, middle or right."),
+            jreq("axis", "string", "sideways or up."),
+        ],
+            crate::haul_assign::run_assign,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.channel.haulAssign channels:5:rot.Y button:middle axis:up"),
+    script("operandi.channel.haulClear", Items, "Clear Hauling (CHL-184): takes away channels' hauling assignments.")
+        .on_editor(
+            "Clear the Channel Haul assignments of the named channels (channels:), or of every channel of the named items (items:), one undo step (Clear Hauling); none when nothing changes.",
+            &[
+            jopt("channels", "string", "item:name,..."),
+            jopt("items", "string", "Item ids, comma separated; clears every assignment on those items."),
+        ],
+            crate::haul_assign::run_clear,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.channel.haulClear items:5,7"),
     script("operandi.channel.selectItems", Items, "Select Input Items / Select Output Items (CHL-91): selects the items that drive, or are driven by, the channels.")
         .on_editor(
             "Select the items that drive (direction:input) or are driven by (direction:output) the channels, from the rig's pieces and channel links.",

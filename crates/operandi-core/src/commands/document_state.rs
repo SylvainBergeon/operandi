@@ -74,6 +74,7 @@ impl Editor {
         swap(&mut a.session.bridge, &mut b.session.bridge);
         swap(&mut a.session.spike, &mut b.session.spike);
         swap(&mut a.session.reduction, &mut b.session.reduction);
+        swap(&mut a.session.channel_haul, &mut b.session.channel_haul);
         swap(&mut a.session.ellipsoid, &mut b.session.ellipsoid);
         swap(&mut a.session.shape, &mut b.session.shape);
         swap(&mut a.session.cone, &mut b.session.cone);
@@ -235,6 +236,7 @@ fn every_session_field_is_sorted(t: crate::ToolSession) {
         bridge: _,
         spike: _,
         reduction: _,
+        channel_haul: _,
         ellipsoid: _,
         shape: _,
         cone: _,

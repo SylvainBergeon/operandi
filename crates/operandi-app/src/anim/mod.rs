@@ -9,6 +9,9 @@ pub(crate) mod anim_ui;
 pub(crate) mod anim_ui_tests;
 #[cfg(test)]
 pub(crate) mod animated_scene_frames_tests;
+pub(crate) mod channel_haul_ui;
+#[cfg(test)]
+pub(crate) mod channel_haul_ui_tests;
 pub(crate) mod channel_links_ui;
 #[cfg(test)]
 pub(crate) mod channel_panel_tests;

@@ -226,6 +226,10 @@ impl Editor {
     }
 
     pub(super) fn handle_drop(&mut self) -> Result<AfterCommand> {
+        if self.session.channel_haul.take().is_some() {
+            self.revision = self.revision.wrapping_add(1);
+            return Ok(AfterCommand::Done);
+        }
         if self.session.reduction.is_some() {
             self.drop_reduction()?;
             self.revision = self.revision.wrapping_add(1);
@@ -397,6 +401,7 @@ impl Editor {
         self.cancel_live_spike()?;
         self.session.bridge = None;
         self.session.spike = None;
+        self.session.channel_haul = None;
         self.session.ellipsoid = None;
         self.session.shape = None;
         self.session.cone = None;
