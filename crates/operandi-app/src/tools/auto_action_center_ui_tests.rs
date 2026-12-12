@@ -1,8 +1,10 @@
 //! The Automatic Action Center's centre rows (spec ac-axis-fields-2026-12-12
 //! AAX-01/02/14, issue #1166).
-use crate::tools::auto_action_center_ui::{AXIS_KEY, AXIS_SECTION, CENTER_KEY, HANDLE_KEY, SECTION};
 use crate::live_fields::LiveFields;
 use crate::tool_form::{Item, ToolFields};
+use crate::tools::auto_action_center_ui::{
+    AXIS_KEY, AXIS_SECTION, CENTER_KEY, HANDLE_KEY, SECTION,
+};
 use crate::*;
 use glam::DMat3;
 use operandi_core::auto_axis::AxisHandle;
@@ -38,22 +40,32 @@ fn section_keys(a: &Operandi) -> Option<Vec<String>> {
 
 fn keys_in(a: &Operandi, section: &str) -> Option<Vec<String>> {
     let p = LiveFields::params(a).unwrap();
-    LiveFields::form(a, &p).items.iter().find_map(|item| match item {
-        Item::Section { name, items, .. } if *name == section => Some(
-            items
-                .iter()
-                .filter_map(|i| match i {
-                    Item::Field(f) => Some(f.row.key.clone()),
-                    _ => None,
-                })
-                .collect(),
-        ),
-        _ => None,
-    })
+    LiveFields::form(a, &p)
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Section { name, items, .. } if *name == section => Some(
+                items
+                    .iter()
+                    .filter_map(|i| match i {
+                        Item::Field(f) => Some(f.row.key.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        })
 }
 
 fn centre(a: &Operandi) -> DVec3 {
-    a.editor.session.live.as_ref().unwrap().action_frame.unwrap().center
+    a.editor
+        .session
+        .live
+        .as_ref()
+        .unwrap()
+        .action_frame
+        .unwrap()
+        .center
 }
 
 fn set(a: &mut Operandi, key: &str, value: &str) {
@@ -92,7 +104,10 @@ fn typing_a_centre_moves_only_the_centre() {
     set(&mut a, &format!("{CENTER_KEY}0"), "0.75");
     set(&mut a, &format!("{CENTER_KEY}2"), "-1.5");
     let now = centre(&a);
-    assert!((now - DVec3::new(0.75, before.y, -1.5)).length() < 1e-9, "{now}");
+    assert!(
+        (now - DVec3::new(0.75, before.y, -1.5)).length() < 1e-9,
+        "{now}"
+    );
     assert_eq!(a.editor.scene.active().unwrap().mesh.vertices, points);
     // The rows read the centre back.
     let p = LiveFields::params(&a).unwrap();
@@ -115,7 +130,10 @@ fn the_tool_works_about_the_typed_centre() {
     for v in &face.vertices {
         // Halfway from the point's old x (±0.5) to 10.
         let x = mesh.vertices[*v as usize].x;
-        assert!(x > 4.5, "point at x {x} wasn't scaled about the typed centre");
+        assert!(
+            x > 4.5,
+            "point at x {x} wasn't scaled about the typed centre"
+        );
     }
 }
 
@@ -124,7 +142,14 @@ fn context(a: &mut Operandi, center: CenterMode) {
 }
 
 fn handle_basis(a: &Operandi) -> DMat3 {
-    a.editor.session.live.as_ref().unwrap().action_frame.unwrap().basis
+    a.editor
+        .session
+        .live
+        .as_ref()
+        .unwrap()
+        .action_frame
+        .unwrap()
+        .basis
 }
 
 /// A frame turned 90° about world Z: X runs along world Y.
@@ -176,9 +201,13 @@ fn the_tool_moves_along_the_turned_axes() {
     p.delta = DVec3::new(1., 0., 0.);
     a.run(Command::Preview(p));
     let after = &a.editor.scene.active().unwrap().mesh.vertices;
-    let v = a.editor.scene.selection.faces.first().map(|f| {
-        a.editor.scene.active().unwrap().mesh.faces[*f as usize].vertices[0] as usize
-    });
+    let v = a
+        .editor
+        .scene
+        .selection
+        .faces
+        .first()
+        .map(|f| a.editor.scene.active().unwrap().mesh.faces[*f as usize].vertices[0] as usize);
     let v = v.unwrap();
     let moved = after[v] - before[v];
     // Whatever frame the typed X is read in, it is the handle's X.
@@ -198,10 +227,16 @@ fn the_turned_axis_lives_until_the_axis_rule_changes() {
     assert_eq!(a.editor.history.undo.len(), steps, "AAX-15: no undo step");
     a.run(Command::Drop);
     a.activate(Tool::Move);
-    assert!((handle_basis(&a).x_axis - DVec3::Y).length() < 1e-6, "AAX-16");
+    assert!(
+        (handle_basis(&a).x_axis - DVec3::Y).length() < 1e-6,
+        "AAX-16"
+    );
     assert_eq!(a.editor.auto_axis.handle, AxisHandle::Two);
     context(&mut a, CenterMode::SelectionAutoAxis);
-    assert!((handle_basis(&a).x_axis - DVec3::Y).length() < 1e-6, "AAX-07");
+    assert!(
+        (handle_basis(&a).x_axis - DVec3::Y).length() < 1e-6,
+        "AAX-07"
+    );
     context(&mut a, CenterMode::Selection);
     context(&mut a, CenterMode::Automatic);
     assert_eq!(a.editor.auto_axis, Default::default(), "AAX-18");
@@ -213,6 +248,10 @@ fn the_turned_axis_lives_until_the_axis_rule_changes() {
 fn none_has_no_action_axis() {
     let mut a = live(Tool::Move, CenterMode::None);
     assert!(a.editor.dispatch(Command::SetActionAxis(1)).is_err());
-    assert!(a.editor.dispatch(Command::TurnActionAxis(quarter_turn())).is_err());
+    assert!(
+        a.editor
+            .dispatch(Command::TurnActionAxis(quarter_turn()))
+            .is_err()
+    );
     assert_eq!(a.editor.auto_axis, Default::default());
 }
