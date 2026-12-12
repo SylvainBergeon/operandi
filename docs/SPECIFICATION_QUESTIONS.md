@@ -11613,3 +11613,15 @@ until Research answers.
   incoming mesh's. When the target has no UV maps, the incoming mesh's
   chosen map is forgotten and UV tools fall back to the default pick.
   Should the incoming choice be kept when the target has none?
+- MC-Q4: copying part of a mesh (Cut, Copy, Duplicate, Transform Repeat,
+  curve and meshop copies: `clipboard::subset`) forgets the source's
+  current UV map choice, its Solid Sketch and its exceptional-edge record.
+  The last one means a copy that includes an edge used by three polygons
+  (or twice in one direction) fails the mesh check, so that Copy is
+  refused. Should the copy keep the record for the edges it takes (and
+  the current UV map when the copy has that map)?
+- MC-Q5: a polygon that keeps only some of its corners in such a copy (Cut
+  in Vertex mode) keeps its material, part, smoothing, kind and smoothing
+  label but leaves its polygon sets and the degenerate-polygon list
+  (`WholeOnly`). Leaving the degenerate list means a copy whose partial
+  polygon is still degenerate fails the mesh check. Intended?

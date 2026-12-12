@@ -1,18 +1,23 @@
-//! `subset` (Cut, Copy, Duplicate, curve and meshop copies) was split into
-//! smaller functions with no change in behaviour (split when touched,
-//! before it moves onto the shared mesh-data helper). The function as it
-//! was before (main 43dbd98a) is kept below word for word, renamed
-//! `old_subset` with its two helpers, and random meshes must come out
-//! equal: whole and partial polygons, extra points (some past the end),
-//! damaged data, and panics.
+//! MeshCarry step 3: `subset` (Cut, Copy, Duplicate, curve and meshop
+//! copies) now runs on the shared helper (`geometry/mesh_carry/subset.rs`,
+//! partial polygons `WholeOnly`), after its split (PR #1165). The function
+//! as it was before both (main 43dbd98a) is kept below word for word,
+//! renamed `old_subset` with its two helpers, and random meshes must come
+//! out equal: whole and partial polygons, extra points (some past the
+//! end), damaged data, and panics.
 use super::KeptFace;
-use crate::geometry::mesh_carry::test_meshes::{Random, damage, valid_mesh};
+use crate::geometry::mesh_carry::test_meshes::{
+    PROBE_FACES, Random, damage, measure, probe_mesh, valid_mesh,
+};
 use crate::{Face, Mesh, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// Random meshes each check runs on.
 const ROUNDS: u64 = 300;
+
+/// Runs of each version in the speed probe.
+const PASSES: usize = 4;
 
 /// Some polygons of `mesh`, in a random order, now and then with fewer
 /// corners (kept in order), and now and then one past the end.
@@ -83,6 +88,49 @@ fn subset_matches_the_old_code() {
         reached > ROUNDS as usize / 2,
         "only {reached} rounds succeeded"
     );
+}
+
+/// Old against new time and peak memory on a million quads with a UV map
+/// (record ids on) and a normal map. Opt-in:
+/// `cargo test --release --locked --workspace -- subset_old_vs_new_tests::speed_probe --ignored --nocapture`
+#[test]
+#[ignore = "timing probe"]
+fn speed_probe() {
+    let mesh = probe_mesh();
+    let whole = |f: usize| KeptFace {
+        source: f,
+        corners: (0..4).collect(),
+    };
+    let cases: [(&str, Vec<KeptFace>); 3] = [
+        ("one polygon", vec![whole(PROBE_FACES / 2)]),
+        (
+            "every other polygon",
+            (0..PROBE_FACES).step_by(2).map(whole).collect(),
+        ),
+        ("every polygon", (0..PROBE_FACES).map(whole).collect()),
+    ];
+    let none = BTreeSet::new();
+    for (name, kept) in cases {
+        // Each version several times, alternating: the first run warms the
+        // allocator.
+        for pass in 0..PASSES {
+            // Who goes first alternates too: the second runs with the
+            // first one's result alive.
+            let old = || measure(|| old_subset(&mesh, &kept, &none));
+            let new = || measure(|| super::subset(&mesh, &kept, &none));
+            let ((old, old_time, old_peak), (new, new_time, new_peak)) = if pass % 2 == 0 {
+                let o = old();
+                (o, new())
+            } else {
+                let n = new();
+                (old(), n)
+            };
+            assert_eq!(old, new);
+            println!(
+                "copy {name} (pass {pass}): old {old_time:?} +{old_peak} MB, new {new_time:?} +{new_peak} MB"
+            );
+        }
+    }
 }
 
 // The function as it was before this change, for comparison only.
