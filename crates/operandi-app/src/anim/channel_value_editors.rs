@@ -53,6 +53,9 @@ pub(crate) enum ValueKind {
     Divider,
 }
 
+/// Marks a Channels list value drag's undo gesture (History::undo_fold).
+const DRAG_GESTURE: u64 = 0xC4A1_0000_0000_0000;
+
 /// One edit of a channel's value.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Edit {
@@ -453,8 +456,11 @@ impl Operandi {
     }
 
     /// A press and drag on a number value (Flat::Drag): every key moves
-    /// from its own starting value; the whole drag is one undo step. A
-    /// drag on an unselected row selects it too.
+    /// from its own starting value. The whole drag is one undo step from
+    /// its first frame: each frame's edit replaces the last one in place
+    /// (History::undo_fold), so a long drag never pushes its start out of
+    /// the undo levels. A drag on an unselected row selects it too; that
+    /// selection is returned as a line, the edits run here.
     pub(crate) fn channel_value_drag(
         &mut self,
         ui: &Ui,
@@ -463,54 +469,56 @@ impl Operandi {
         selected: bool,
         (dx, started, stopped): (f64, bool, bool),
     ) -> Vec<String> {
-        type Starts = (Vec<f64>, u64, f64);
+        /// Starting values, the drag's undo gesture, points dragged so far.
+        type Drag = (Vec<f64>, u64, f64);
         let slot = id.with("drag");
-        let scene = &self.editor.scene;
-        let (step, whole) = crate::anim::channels_list_values::drag_step(scene, &keys[0]);
         let mut lines = Vec::new();
         if started {
+            let scene = &self.editor.scene;
             let starts = keys
                 .iter()
                 .map(|k| animation::read(scene, k).unwrap_or_default())
                 .collect();
-            let mark = self.editor.history_mark();
+            self.fold_serial = self.fold_serial.wrapping_add(1);
+            let gesture = DRAG_GESTURE ^ self.fold_serial;
             ui.ctx()
-                .data_mut(|d| d.insert_temp::<Starts>(slot, (starts, mark, 0.)));
+                .data_mut(|d| d.insert_temp::<Drag>(slot, (starts, gesture, 0.)));
             if !selected {
                 lines.push(select_line(keys));
             }
         }
-        let Some((starts, mark, total)) = ui.ctx().data(|d| d.get_temp::<Starts>(slot)) else {
+        let Some((starts, gesture, total)) = ui.ctx().data(|d| d.get_temp::<Drag>(slot)) else {
             return lines;
         };
-        let total = total + dx;
         if stopped {
-            ui.ctx().data_mut(|d| d.remove::<Starts>(slot));
-            if self.editor.steps_since(mark) > 1 {
-                operandi_core::command_exec::fold_steps(
-                    &mut self.editor,
-                    mark,
-                    "Drag channel value",
-                );
-            }
+            ui.ctx().data_mut(|d| d.remove::<Drag>(slot));
             return lines;
         }
+        let total = total + dx;
         ui.ctx()
-            .data_mut(|d| d.insert_temp::<Starts>(slot, (starts.clone(), mark, total)));
+            .data_mut(|d| d.insert_temp::<Drag>(slot, (starts.clone(), gesture, total)));
         if dx == 0. {
             return lines;
         }
+        let (step, whole) =
+            crate::anim::channels_list_values::drag_step(&self.editor.scene, &keys[0]);
+        let mut edits = Vec::new();
         for (key, start) in keys.iter().zip(starts) {
             let mut v = start + total * step;
             if whole {
                 v = v.round();
             }
-            lines.extend(edit_lines(
+            edits.extend(edit_lines(
                 &self.editor.scene,
                 std::slice::from_ref(key),
                 &Edit::Number(v),
             ));
         }
+        let previous = self.editor.history.undo_fold.replace(gesture);
+        for line in &edits {
+            self.execute(line);
+        }
+        self.editor.history.undo_fold = previous;
         lines
     }
 
