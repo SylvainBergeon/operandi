@@ -7102,6 +7102,13 @@ mod tests {
         settings.denoise = false;
         settings.world[0].intensity = 0.0;
         settings.lights = Some(Vec::new());
+        // These tests compare pixels with core's value at each pixel
+        // centre, so render with the sharpest filter (Box, 1 px) rather
+        // than the scenes' Gaussian 1.5 px, which spreads edges (RS-S05).
+        settings.rays.pixel_filter = (
+            pixel_filter_code(operandi_core::render_settings::PixelFilter::Box),
+            1.0,
+        );
         render(&scene_meshes(scene).unwrap(), &settings).unwrap()
     }
 
