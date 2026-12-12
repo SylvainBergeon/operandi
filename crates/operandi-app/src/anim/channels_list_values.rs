@@ -31,10 +31,12 @@ pub(crate) enum Flat {
     /// Jason 2026-12-11 (approved departure from CHL-58): a press and
     /// drag on a number scrubs it. `dx` is this frame's sideways move in
     /// points, with Shift (x10) and Option/Ctrl (x0.1) already applied.
+    /// `cancel`: Esc was pressed during the drag.
     Drag {
         dx: f64,
         started: bool,
         stopped: bool,
+        cancel: bool,
     },
 }
 
@@ -150,6 +152,7 @@ impl Operandi {
                 dx: f64::from(hit.drag_delta().x) * rate,
                 started: hit.drag_started(),
                 stopped: hit.drag_stopped(),
+                cancel: ui.input(|i| i.key_pressed(Key::Escape)),
             };
         }
         let hit = match editable {
