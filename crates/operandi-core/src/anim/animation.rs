@@ -23,6 +23,7 @@
 //! `transform.channel` names; rotations stored in radians, keyed per Euler
 //! axis in the item's order, TK-15); every other keyable channel is an
 //! `item.channel` name (colours by component, `color.r`).
+pub use crate::anim::channel_haul_drag::{HaulRate, HaulTarget};
 use crate::anim_curve::{Curve, Key};
 use crate::channels::{self, ChannelType, ChannelValue, Target};
 use crate::time_tick::{FrameRate, Tick};
@@ -1307,6 +1308,8 @@ pub struct AnimSession {
     /// A one-off message for the status line (the app takes it), e.g.
     /// RG-24's Compensation hint.
     pub note: Option<String>,
+    /// The held Channel Haul drag, if any (channel_haul_drag.rs).
+    pub channel_haul_drag: Option<crate::anim::channel_haul_drag::ChannelDrag>,
     /// RG-24: the Compensation hint was shown this session.
     pub warned_compensation: bool,
 }

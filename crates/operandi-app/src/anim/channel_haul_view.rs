@@ -14,8 +14,7 @@
 //! - an unassigned middle press falls through to the view's own middle
 //!   gestures.
 use crate::*;
-use operandi_core::animation::ChannelKey;
-use operandi_core::channel_haul_session::HaulRate;
+use operandi_core::animation::{ChannelKey, HaulRate};
 use operandi_core::haul::Button;
 
 /// UIC-53: Shift moves a drag 10 times faster, Ctrl (Option on a Mac) 10
@@ -157,13 +156,7 @@ impl Operandi {
     /// The lines the overlay shows during a drag: each channel's name and
     /// value, at most [`OVERLAY_ROWS`], then how many more.
     pub(crate) fn channel_haul_overlay_lines(&self) -> Vec<String> {
-        let Some(targets) = self
-            .editor
-            .session
-            .channel_haul
-            .as_ref()
-            .and_then(|h| h.drag_targets())
-        else {
+        let Some(targets) = self.editor.channel_haul_targets() else {
             return Vec::new();
         };
         let scene = &self.editor.scene;

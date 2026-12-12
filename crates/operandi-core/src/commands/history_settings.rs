@@ -73,7 +73,8 @@ impl Editor {
             .session
             .channel_haul
             .as_ref()
-            .is_some_and(|h| h.is_settled());
+            .is_some_and(|h| h.is_settled())
+            && self.anim.channel_haul_drag.is_none();
         self.selection_start.is_none()
             && (!self.session.has_active_task()
                 || idle_haul

@@ -3,8 +3,7 @@
 //! with no history at all, records ONE line on release, nothing when the
 //! values end where they started, and leaves the scene and history as
 //! they were on cancel or when anything else arrives mid-drag.
-use operandi_core::animation::{self, ChannelKey};
-use operandi_core::channel_haul_session::HaulRate;
+use operandi_core::animation::{self, ChannelKey, HaulRate};
 use operandi_core::haul::Button;
 use operandi_core::*;
 

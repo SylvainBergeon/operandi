@@ -9,6 +9,7 @@ pub mod anim_edit;
 pub mod anim_graph;
 pub mod animation;
 pub mod apply_channel_preset;
+pub(crate) mod channel_haul_drag;
 pub mod channel_lock;
 pub mod channel_menu_edits;
 pub mod channel_set_values;
