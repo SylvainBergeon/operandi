@@ -1,9 +1,11 @@
-//! The Render item's picture size and each Render Output's image
-//! processing (#1109, #1112), read from the file's `polyRender` and
+//! The Render item's picture size, Settings and Global Illumination rows
+//! (RS-L10..L96) and each Render Output's image processing (#1109,
+//! #1112), read from the file's `polyRender` and
 //! `renderOutput` items. Only channels whose names and units the files
 //! show are read; the rest keep Operandi's starting values.
 use super::phase1::{RawItem, number, text};
 use crate::render_outputs::{ExposureControl, OutputSettings, ToneMap};
+use crate::render_settings::{Caustics, IndirectSss, IrradianceUsage, RenderSettings};
 use std::collections::BTreeMap;
 
 /// Frame Width / Height bound (RI-F03).
@@ -79,6 +81,159 @@ pub(super) fn output(item: &RawItem) -> Option<OutputSettings> {
         }
     }
     (!s.is_default() && s.valid()).then_some(s)
+}
+
+/// Whether the file renders with the reference's older renderer
+/// (`rendTypeNew`, RS-L01: `Default`, or `raytrace` in some files).
+fn legacy_renderer(render: &RawItem) -> bool {
+    matches!(
+        text(render, "rendTypeNew"),
+        Some("Default" | "raytrace") | None
+    )
+}
+
+/// A whole number from a channel saved as a number or as a sample word
+/// (`s64`, RS-L12).
+fn count(item: &RawItem, key: &str) -> Option<u32> {
+    let n = match text(item, key) {
+        Some(word) => word.trim_start_matches('s').parse::<f64>().ok()?,
+        None => number(item, key)?,
+    };
+    (n.is_finite() && n >= 0.0 && n <= f64::from(u32::MAX)).then(|| n.round() as u32)
+}
+
+fn flag(item: &RawItem, key: &str) -> Option<bool> {
+    number(item, key).map(|n| n != 0.0)
+}
+
+/// The Render item's Settings and Global Illumination rows (RS-L10..L96).
+/// Every Render item saves all its channels, so each one is read when
+/// present; a value Operandi would refuse keeps the scene's own. Cycles
+/// is a path tracer, so the path-tracer rows are read whichever renderer
+/// the file uses (RS-L90). Returns notes for the import report: what the
+/// file asks for that Cycles doesn't reproduce.
+pub(super) fn settings(items: &BTreeMap<u32, RawItem>, s: &mut RenderSettings) -> Vec<String> {
+    let Some(render) = items
+        .values()
+        .filter(|item| item.kind == "polyRender")
+        .min_by_key(|item| item.order)
+    else {
+        return Vec::new();
+    };
+    let mut candidate = s.clone();
+    sampling_rows(render, &mut candidate);
+    gi_rows(render, &mut candidate);
+    // One row out of range leaves every row as it was: the file is odd,
+    // and half its settings would mislead more than none.
+    if candidate.validate().is_ok() {
+        *s = candidate;
+    }
+    not_reproduced(render)
+}
+
+/// Maximum Quality, Noise Threshold, the depths, Maximum Radiance and
+/// Indirect Caustics (RS-L12..L24).
+fn sampling_rows(r: &RawItem, s: &mut RenderSettings) {
+    if let Some(n) = count(r, "sppMax") {
+        s.samples = n;
+    }
+    if let Some(t) = number(r, "varThresh") {
+        s.adaptive_threshold = t;
+    }
+    for (key, depth) in [
+        ("diffDepth", &mut s.diffuse_depth),
+        ("reflDepth", &mut s.reflection_depth),
+        ("refrDepth", &mut s.refraction_depth),
+    ] {
+        if let Some(n) = count(r, key) {
+            *depth = n;
+        }
+    }
+    if let Some(n) = number(r, "rayClamp") {
+        s.max_radiance = n;
+    }
+    s.caustics = match text(r, "globCaus") {
+        Some("none") => Caustics::None,
+        Some("reflection") => Caustics::ReflectionOnly,
+        Some("refraction") => Caustics::RefractionOnly,
+        Some("both") => Caustics::Both,
+        _ => s.caustics,
+    };
+}
+
+/// The Global Illumination tab's kept rows and Direct Caustics
+/// (RS-L63..L87). Ambient light and Indirect Illumination's switch are
+/// left alone: the path tracer ignores them (Research render test
+/// 2026-12-12), so applying them would change the picture.
+fn gi_rows(r: &RawItem, s: &mut RenderSettings) {
+    let (g, dc) = (&mut s.gi, &mut s.direct_caustics);
+    let set_count = |key: &str, field: &mut u32| {
+        if let Some(n) = count(r, key) {
+            *field = n;
+        }
+    };
+    set_count("globRays", &mut g.indirect_samples);
+    set_count("envRays", &mut g.environment_samples);
+    set_count("irrRays", &mut g.irradiance.samples);
+    set_count("causTotal", &mut dc.total_photons);
+    set_count("causLocal", &mut dc.local_photons);
+    for (key, on) in [
+        ("globVols", &mut g.indirect_volumetrics),
+        ("envSample", &mut g.environment_importance),
+        ("irrCache", &mut g.irradiance.enabled),
+        ("irrWalk", &mut g.irradiance.walkthrough),
+        ("causEnable", &mut dc.enabled),
+        ("causWalk", &mut dc.walkthrough),
+    ] {
+        if let Some(b) = flag(r, key) {
+            *on = b;
+        }
+    }
+    for (key, value) in [
+        ("globRange", &mut g.indirect_range),
+        ("irrRate", &mut g.irradiance.rate),
+        ("irrRatio", &mut g.irradiance.ratio),
+    ] {
+        if let Some(n) = number(r, key) {
+            *value = n;
+        }
+    }
+    g.indirect_sss = match text(r, "globSubs") {
+        Some("none") => IndirectSss::None,
+        Some("giaffectsss") => IndirectSss::IndirectAffectsSss,
+        Some("sssaffectgi") => IndirectSss::SssAffectsIndirect,
+        Some("both") => IndirectSss::Both,
+        _ => g.indirect_sss,
+    };
+    g.irradiance.usage = match text(r, "irrUsage") {
+        Some("first") => IrradianceUsage::FirstBounce,
+        Some("second") => IrradianceUsage::SecondBounce,
+        Some("both") => IrradianceUsage::FirstAndSecondBounces,
+        _ => g.irradiance.usage,
+    };
+}
+
+/// Import report lines (imports skip + report rule; RS-L91..L96).
+fn not_reproduced(r: &RawItem) -> Vec<String> {
+    let mut notes = Vec::new();
+    if !legacy_renderer(r) {
+        return notes;
+    }
+    if flag(r, "globEnable") == Some(false) {
+        notes.push("Render settings: Indirect Illumination off not reproduced".to_owned());
+        if number(r, "ambRad").is_some_and(|a| a > 0.0) {
+            notes.push("Render settings: ambient light not reproduced".to_owned());
+        }
+    }
+    if number(r, "globRange").is_some_and(|d| d > 0.0) {
+        notes.push("Render settings: indirect Range not reproduced".to_owned());
+    }
+    if flag(r, "irrCache") == Some(true) {
+        notes.push(
+            "Render settings: irradiance caching ignored (Cycles traces every bounce)".to_owned(),
+        );
+    }
+    notes
 }
 
 #[cfg(test)]
@@ -160,5 +315,93 @@ mod tests {
             ))
             .is_none()
         );
+    }
+
+    fn render_with(channels: &[(&str, Value)]) -> BTreeMap<u32, RawItem> {
+        BTreeMap::from([(1, item("polyRender", channels))])
+    }
+
+    #[test]
+    fn settings_and_gi_rows_come_from_the_render_item() {
+        let items = render_with(&[
+            ("rendTypeNew", t("mPath")),
+            ("sppMax", t("s256")),
+            ("varThresh", n(0.05)),
+            ("diffDepth", n(3.)),
+            ("reflDepth", n(5.)),
+            ("refrDepth", n(12.)),
+            ("rayClamp", n(0.)),
+            ("globCaus", t("both")),
+            ("causEnable", n(1.)),
+            ("causTotal", n(5000.)),
+            ("causLocal", n(64.)),
+            ("globRays", n(32.)),
+            ("globRange", n(2.)),
+            ("globSubs", t("both")),
+            ("globVols", n(1.)),
+            ("envSample", n(0.)),
+            ("envRays", n(128.)),
+            ("irrCache", n(0.)),
+            ("irrUsage", t("first")),
+            ("irrRays", n(512.)),
+            ("irrRate", n(4.)),
+            ("irrRatio", n(2.)),
+            ("irrWalk", n(1.)),
+            // Ignored: the path tracer doesn't read them (Research).
+            ("globEnable", n(0.)),
+            ("ambRad", n(0.5)),
+            ("globLimit", n(1.)),
+        ]);
+        let mut s = RenderSettings::new_scene();
+        let notes = settings(&items, &mut s);
+        assert!(notes.is_empty(), "path tracer file: {notes:?}");
+        assert_eq!(s.samples, 256);
+        assert_eq!(s.adaptive_threshold, 0.05);
+        assert_eq!(
+            [s.diffuse_depth, s.reflection_depth, s.refraction_depth],
+            [3, 5, 12]
+        );
+        assert_eq!(s.max_radiance, 0.);
+        assert_eq!(s.caustics, Caustics::Both);
+        assert!(s.direct_caustics.enabled);
+        assert_eq!(s.direct_caustics.total_photons, 5000);
+        assert_eq!(s.direct_caustics.local_photons, 64);
+        let g = &s.gi;
+        assert_eq!(g.indirect_samples, 32);
+        assert_eq!(g.indirect_range, 2.);
+        assert_eq!(g.indirect_sss, IndirectSss::Both);
+        assert!(g.indirect_volumetrics && !g.environment_importance);
+        assert_eq!(g.environment_samples, 128);
+        assert!(!g.irradiance.enabled && g.irradiance.walkthrough);
+        assert_eq!(g.irradiance.usage, IrradianceUsage::FirstBounce);
+        assert_eq!(
+            (g.irradiance.samples, g.irradiance.rate, g.irradiance.ratio),
+            (512, 4., 2.)
+        );
+        assert!(g.indirect && g.ambient_intensity == 0., "not applied");
+    }
+
+    #[test]
+    fn a_legacy_file_reports_what_cycles_does_not_reproduce() {
+        let items = render_with(&[
+            ("rendTypeNew", t("Default")),
+            ("globEnable", n(0.)),
+            ("ambRad", n(0.5)),
+            ("globRange", n(3.)),
+            ("irrCache", n(1.)),
+        ]);
+        let mut s = RenderSettings::new_scene();
+        let notes = settings(&items, &mut s);
+        assert_eq!(notes.len(), 4, "{notes:?}");
+        assert!(s.gi.indirect);
+    }
+
+    #[test]
+    fn an_out_of_range_row_leaves_every_row_alone() {
+        let items = render_with(&[("sppMax", t("s128")), ("diffDepth", n(500.))]);
+        let mut s = RenderSettings::new_scene();
+        settings(&items, &mut s);
+        assert_eq!(s, RenderSettings::new_scene());
+        assert!(settings(&BTreeMap::new(), &mut s).is_empty());
     }
 }
