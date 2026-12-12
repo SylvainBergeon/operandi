@@ -2198,6 +2198,10 @@ pub struct Rays {
     pub filter_glossy: f32,
     /// Path Guiding (RS-C18, RS-C19): on, surface, volume; training samples.
     pub guiding: ([bool; 3], u32),
+    /// Volume Step Rate and Max Volume Steps (RS-C44, RS-C45).
+    pub volume_steps: (f32, u32),
+    /// Tiling (RS-C54): on, and the tile size in pixels.
+    pub tiles: (bool, u32),
 }
 
 impl Default for Rays {
@@ -2233,6 +2237,8 @@ impl Rays {
                 ],
                 r.cycles.training_samples,
             ),
+            volume_steps: (r.cycles.volume_step_rate as f32, r.cycles.max_volume_steps),
+            tiles: (r.cycles.use_tiling, r.cycles.tile_size),
         }
     }
 
@@ -2578,6 +2584,9 @@ pub fn final_settings(
     settings.rays = Rays::for_scene(scene);
     // RS-C03: the final render's Time Limit (the Preview has its own).
     settings.time_limit = r.cycles.time_limit_seconds() as f32;
+    // RS-C27 Transparent Background; RS-C56 the final Texture Size Limit.
+    settings.transparent = r.cycles.transparent_background;
+    settings.texture_size_limit = r.cycles.texture_limit;
     settings
 }
 
@@ -3949,7 +3958,8 @@ mod abi {
     /// v35: OcSettings.pixel_filter / filter_width (RS-S05).
     /// v36: OcSettings Cycles-only rows (volume depth, min samples, seed,
     /// direct clamp, light tree / threshold, filter glossy, path guiding).
-    pub const OC_ABI_VERSION: u32 = 36;
+    /// v37: OcSettings volume steps and tiling (RS-C44, C45, C54).
+    pub const OC_ABI_VERSION: u32 = 37;
 
     /// One shared struct: its name, its size here and its size in the library.
     pub struct StructSize {
@@ -4349,6 +4359,10 @@ mod ffi {
         surface_guiding: u32,
         volume_guiding: u32,
         guiding_training_samples: u32,
+        volume_step_rate: f32,
+        volume_max_steps: u32,
+        use_tiling: u32,
+        tile_size: u32,
     }
 
     /// Collects Cycles' Cryptomatte manifests (`manifest_user` is a
@@ -5266,6 +5280,10 @@ mod ffi {
             surface_guiding: s.rays.guiding.0[1] as u32,
             volume_guiding: s.rays.guiding.0[2] as u32,
             guiding_training_samples: s.rays.guiding.1,
+            volume_step_rate: s.rays.volume_steps.0,
+            volume_max_steps: s.rays.volume_steps.1,
+            use_tiling: s.rays.tiles.0 as u32,
+            tile_size: s.rays.tiles.1,
         }
     }
 
@@ -5919,6 +5937,20 @@ mod tests {
         assert_eq!((rays.volume_depth, rays.transparent_depth), (3, 20));
         assert_eq!(rays.clamp_direct, 2.0);
         assert!(rays.guiding.0[0]);
+        assert_eq!(old.tiles, (true, 2048));
+        assert_eq!(old.volume_steps, (1.0, 1024));
+        scene.render.cycles.transparent_background = true;
+        scene.render.cycles.texture_limit = 512;
+        let view = View::perspective(
+            glam::DVec3::Z * 5.,
+            glam::DVec3::X,
+            glam::DVec3::Y,
+            -glam::DVec3::Z,
+            0.5,
+        );
+        let s = final_settings(&scene, 16, 16, view, &[]);
+        assert!(s.transparent);
+        assert_eq!(s.texture_size_limit, 512);
     }
 
     /// LM-01 / LM-04 scale a lamp; LP-22 names its light group.

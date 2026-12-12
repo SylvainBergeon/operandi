@@ -3661,6 +3661,11 @@ int render(OcSession &state,
     }
   }
   session_params.time_limit = s.time_limit > 0.0f ? double(s.time_limit) : 0.0;
+  /* RS-C54: the Render item's Performance tab. */
+  session_params.use_auto_tile = s.use_tiling != 0;
+  if (s.tile_size > 0) {
+    session_params.tile_size = int(s.tile_size);
+  }
 
   SceneParams scene_params;
   scene_params.shadingsystem = SHADINGSYSTEM_SVM;
@@ -3754,6 +3759,8 @@ int render(OcSession &state,
     integrator->set_use_volume_guiding(s.volume_guiding != 0);
     integrator->set_guiding_training_samples(
         s.guiding_training_samples > 0 ? int(s.guiding_training_samples) : 128);
+    integrator->set_volume_step_rate(s.volume_step_rate > 0.0f ? s.volume_step_rate : 1.0f);
+    integrator->set_volume_max_steps(s.volume_max_steps > 0 ? int(s.volume_max_steps) : 1024);
     integrator->set_sample_clamp_indirect(s.sample_clamp_indirect > 0.0f ? s.sample_clamp_indirect
                                                                          : 0.0f);
     integrator->set_caustics_reflective(s.caustics_reflective != 0);

@@ -21,7 +21,15 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = CYCLES_EXTRAS_VERSION;
+const CURRENT_VERSION: u32 = RENDER_PERFORMANCE_VERSION;
+
+/// Version 125: Transparent Background, the Volumes rows and the
+/// Performance tab (cycles_extras.rs, RS-C27/C44/C45/C54/C56).
+const RENDER_PERFORMANCE_VERSION: u32 = 125;
+
+fn has_render_performance_rows(scene: &Scene) -> bool {
+    scene.render.cycles.has_stage3_rows()
+}
 
 /// Version 124: the Render item's Cycles-only rows when they leave
 /// Cycles' defaults (cycles_extras.rs, RS-C list).
@@ -1389,7 +1397,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 26] = [
+    let checks: [(VersionCheck, u32); 27] = [
+        (has_render_performance_rows, RENDER_PERFORMANCE_VERSION),
         (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION),
         (has_pixel_filter_rows, PIXEL_FILTER_VERSION),
         (has_gi_tab_rows, GI_TAB_VERSION),
@@ -2144,9 +2153,14 @@ fn settle_document(
     Ok((scene, doc.preset))
 }
 
-/// `check_newer_features` for the Render item's rows (versions 122 to 124).
+/// `check_newer_features` for the Render item's rows (versions 122 to 125).
 fn check_newer_render_rows(doc: &Document) -> Result<()> {
-    let rows: [(VersionCheck, u32, &str); 3] = [
+    let rows: [(VersionCheck, u32, &str); 4] = [
+        (
+            has_render_performance_rows,
+            RENDER_PERFORMANCE_VERSION,
+            "Performance rows",
+        ),
         (has_cycles_extras_rows, CYCLES_EXTRAS_VERSION, "Cycles rows"),
         (
             has_pixel_filter_rows,

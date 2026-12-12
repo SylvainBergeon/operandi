@@ -24,8 +24,17 @@ use operandi_core::render_settings::{
 pub(crate) const FRAME_TAB: &str = "Frame";
 pub(crate) const SETTINGS_TAB: &str = "Settings";
 pub(crate) const GI_TAB: &str = "Global Illumination";
+/// Speed and memory rows only Cycles has (RS-C54, RS-C56; Jason
+/// 2026-12-12: a Render item tab, because they are per scene).
+pub(crate) const PERFORMANCE_TAB: &str = "Performance";
 pub(crate) const PREVIEW_TAB: &str = "Preview";
-pub(crate) const TABS: [&str; 4] = [FRAME_TAB, SETTINGS_TAB, GI_TAB, PREVIEW_TAB];
+pub(crate) const TABS: [&str; 5] = [
+    FRAME_TAB,
+    SETTINGS_TAB,
+    GI_TAB,
+    PERFORMANCE_TAB,
+    PREVIEW_TAB,
+];
 
 impl Operandi {
     /// Whether the Render row is the Shader Tree's selection.
@@ -77,6 +86,12 @@ impl Operandi {
             } else if tab == GI_TAB {
                 ui.gated_ui(cycles_only, |ui| {
                     crate::render::render_item_gi_ui::global_illumination_tab(
+                        ui, &mut s, &defaults, &mut note,
+                    )
+                });
+            } else if tab == PERFORMANCE_TAB {
+                ui.gated_ui(cycles_only, |ui| {
+                    crate::render::render_item_cycles_ui::performance_tab(
                         ui, &mut s, &defaults, &mut note,
                     )
                 });
@@ -184,6 +199,7 @@ impl Operandi {
                 1..=MAX_FRAME,
                 &format!("Height of the rendered picture in pixels.{tip}"),
             ));
+            crate::render::render_item_cycles_ui::transparent_background_row(ui, s, defaults, note);
         });
         picked
     }
@@ -474,6 +490,7 @@ fn cycles_rows(
         ));
         crate::render::render_item_cycles_ui::ray_depth_rows(ui, s, defaults, note);
     });
+    crate::render::render_item_cycles_ui::volumes_section(ui, s, defaults, note);
     // RI-12: the rows the spec keeps under More start folded.
     crate::form::rows::section(ui, "More", true, |ui| {
         note(number_d(

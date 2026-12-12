@@ -417,6 +417,7 @@ fn cycles_only_rows_save_and_reopen() {
             surface_guiding: false,
             volume_guiding: true,
             training_samples: 64,
+            ..Default::default()
         },
         ..e.scene.render.clone()
     };
@@ -437,4 +438,29 @@ fn cycles_only_rows_save_and_reopen() {
         ..tuned
     };
     assert!(e.dispatch(Command::SetRenderSettings(bad)).is_err());
+}
+
+#[test]
+fn performance_and_volume_rows_save_and_reopen() {
+    use operandi_core::render_settings::CyclesExtras;
+    let mut e = new_scene();
+    let tuned = RenderSettings {
+        cycles: CyclesExtras {
+            transparent_background: true,
+            volume_step_rate: 4.0,
+            max_volume_steps: 256,
+            use_tiling: false,
+            tile_size: 512,
+            texture_limit: 1024,
+            ..Default::default()
+        },
+        ..e.scene.render.clone()
+    };
+    e.dispatch(Command::SetRenderSettings(tuned.clone()))
+        .unwrap();
+    let bytes = persistence::encode(&e.scene).unwrap();
+    assert_eq!(version(&bytes), 125);
+    assert_eq!(persistence::decode(&bytes).unwrap().render, tuned);
+    let err = persistence::decode(&as_version(&bytes, 124)).unwrap_err();
+    assert!(err.contains("version 125"), "{err}");
 }
