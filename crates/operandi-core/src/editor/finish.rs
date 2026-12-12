@@ -226,20 +226,16 @@ impl Editor {
     }
 
     pub(super) fn handle_drop(&mut self) -> Result<AfterCommand> {
-        if self.session.channel_haul.take().is_some() {
+        // Sessions whose Drop only closes them (their work is recorded).
+        if self.session.channel_haul.take().is_some()
+            || self.session.bridge.take().is_some()
+            || self.session.spike.take().is_some()
+        {
             self.revision = self.revision.wrapping_add(1);
             return Ok(AfterCommand::Done);
         }
         if self.session.reduction.is_some() {
             self.drop_reduction()?;
-            self.revision = self.revision.wrapping_add(1);
-            return Ok(AfterCommand::Done);
-        }
-        if self.session.bridge.take().is_some() {
-            self.revision = self.revision.wrapping_add(1);
-            return Ok(AfterCommand::Done);
-        }
-        if self.session.spike.take().is_some() {
             self.revision = self.revision.wrapping_add(1);
             return Ok(AfterCommand::Done);
         }

@@ -76,7 +76,8 @@ impl Operandi {
             self.release_pointer();
         }
         self.wrap_cursor(ui, r, &mut events);
-        self.channel_haul_lost_release(ui);
+        // OmniHaul: Channel Haul takes its own presses, moves and release.
+        self.channel_haul_take_events(ui, r, &mut events);
         let superseded = superseded_moves(&events);
         let pointer_down = ui.input(|i| i.pointer.any_down());
         for (index, event) in events.into_iter().enumerate() {
@@ -95,23 +96,6 @@ impl Operandi {
                             .navigation
                             .as_ref()
                             .is_some_and(|g| latest_position_only(&g.kind)) => {}
-                // OmniHaul: Channel Haul's own presses, moves and release.
-                Event::PointerButton {
-                    pos,
-                    button,
-                    pressed: true,
-                    modifiers,
-                } if r.contains(pos) && self.channel_haul_takes_press(button, modifiers) => {
-                    self.channel_haul_press_view(pos, button);
-                }
-                Event::PointerMoved(pos) if self.editor.channel_haul_button().is_some() => {
-                    self.channel_haul_motion_view(ui, pos);
-                }
-                Event::PointerButton {
-                    button,
-                    pressed: false,
-                    ..
-                } if self.channel_haul_owns_release(button) => self.channel_haul_release_view(),
                 // Alt+Shift+middle-click: the default field of view (view_fov.rs).
                 Event::PointerButton {
                     pos,

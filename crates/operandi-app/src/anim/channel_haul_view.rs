@@ -111,10 +111,44 @@ impl Operandi {
         }
     }
 
+    /// Handles, in order, and takes out of `events` the ones Channel Haul
+    /// owns: its presses in view `r`, the moves and the release of its
+    /// held drag. A drag whose release was never seen ends first.
+    pub(crate) fn channel_haul_take_events(&mut self, ui: &Ui, r: Rect, events: &mut Vec<Event>) {
+        self.channel_haul_lost_release(ui);
+        if self.editor.session.channel_haul.is_none() {
+            return;
+        }
+        events.retain(|event| match *event {
+            Event::PointerButton {
+                pos,
+                button,
+                pressed: true,
+                modifiers,
+            } if r.contains(pos) && self.channel_haul_takes_press(button, modifiers) => {
+                self.channel_haul_press_view(pos, button);
+                false
+            }
+            Event::PointerMoved(pos) if self.editor.channel_haul_button().is_some() => {
+                self.channel_haul_motion_view(ui, pos);
+                false
+            }
+            Event::PointerButton {
+                button,
+                pressed: false,
+                ..
+            } if self.channel_haul_owns_release(button) => {
+                self.channel_haul_release_view();
+                false
+            }
+            _ => true,
+        });
+    }
+
     /// A drag whose release this view never saw (outside the window, a
     /// path that returned early) ends like a release once no button is
     /// down.
-    pub(crate) fn channel_haul_lost_release(&mut self, ui: &Ui) {
+    fn channel_haul_lost_release(&mut self, ui: &Ui) {
         if self.editor.channel_haul_button().is_some() && !ui.input(|i| i.pointer.any_down()) {
             self.channel_haul_release_view();
         }
