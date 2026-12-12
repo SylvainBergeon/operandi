@@ -4,20 +4,23 @@
 //! record that hangs on a polygon or one of its corners.
 //!
 //! The helper owns *how* data is transferred; each tool owns what its
-//! operation means (design note, revision 2, 2026-12-11). This first step
-//! covers whole polygons that move or go: [`FaceMap`] and [`carry_faces`],
-//! which `Mesh::permute_faces` and `Mesh::remove_faces` are built on. New
-//! polygons, blended points and UV identity follow with the tools that
-//! need them.
+//! operation means (design note, revision 2, 2026-12-11). Whole polygons
+//! that move or go: [`FaceMap`] with [`carry_faces`] (in place;
+//! `Mesh::permute_faces`, `Mesh::remove_faces`) or [`carried_faces`] (into
+//! a new mesh; Polygon Remove). Append: `append.rs`. Part of a mesh as a
+//! new mesh: `subset.rs` (Clipboard). New polygons and blended points
+//! follow with the tools that need them.
 //!
 //! Every field of `Mesh` and `MeshAttributes` is named in [`carry_faces`]
 //! with no `..`: a field added to either doesn't build until it has a rule
 //! here.
-use crate::{Mesh, MeshAttributes, Result};
-use std::collections::BTreeSet;
+use crate::{Mesh, MeshAttributes, Result, TypedMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 mod append;
+mod subset;
 pub(crate) use append::append;
+pub(crate) use subset::{KeptFace, PartialPolygonRecords, subset};
 
 /// Where each polygon of a mesh goes: to a new index, or away. The kept
 /// polygons fill `0..len_after()` with no gaps.
@@ -110,6 +113,38 @@ impl FaceMap {
             }
         }
         items.extend(slots.into_iter().flatten());
+    }
+
+    /// What `place` leaves, as a new list copied from `items`: only the
+    /// kept entries are copied.
+    fn picked<T: Clone>(&self, items: &[T], cut_other_lengths: bool) -> Vec<T> {
+        if items.len() != self.new_of_old.len() {
+            let keep = if cut_other_lengths && self.shrinks() {
+                self.kept.min(items.len())
+            } else {
+                items.len()
+            };
+            return items[..keep].to_vec();
+        }
+        if self.in_order {
+            // Sized up front: a growing list would briefly hold two copies.
+            let mut out = Vec::with_capacity(self.kept);
+            out.extend(
+                items
+                    .iter()
+                    .zip(&self.new_of_old)
+                    .filter(|(_, new)| new.is_some())
+                    .map(|(item, _)| item.clone()),
+            );
+            return out;
+        }
+        let mut slots: Vec<Option<&T>> = vec![None; self.kept];
+        for (item, new) in items.iter().zip(&self.new_of_old) {
+            if let Some(new) = new {
+                slots[*new as usize] = Some(item);
+            }
+        }
+        slots.into_iter().flatten().cloned().collect()
     }
 
     /// A reference to a polygon, renumbered; `None` when its polygon goes.
@@ -213,9 +248,133 @@ pub fn carry_faces(mesh: &mut Mesh, map: &FaceMap) {
     debug_assert_eq!(faces.len(), map.len_after());
 }
 
+/// [`carry_faces`] into a new mesh read from `source`: the result is
+/// equal, but only kept records are copied, so a tool that builds a new
+/// mesh (Polygon Remove) never copies what it removes. The rules are
+/// [`carry_faces`]' and must stay so (`a_copy_matches_carrying_in_place`).
+pub fn carried_faces(source: &Mesh, map: &FaceMap) -> Mesh {
+    debug_assert_eq!(source.faces.len(), map.len_before());
+    let Mesh {
+        attributes,
+        vertices,
+        faces,
+        uv_maps,
+    } = source;
+    Mesh {
+        attributes: crate::Shared::new(carried_attributes(attributes, map)),
+        vertices: vertices.clone(),
+        faces: map.picked(faces, false).into_iter().collect(),
+        uv_maps: uv_maps
+            .iter()
+            .map(|(name, corners)| (name.clone(), map.picked(corners, true)))
+            .collect(),
+    }
+}
+
+/// The attributes of [`carried_faces`], field by field as in
+/// [`carry_faces`].
+fn carried_attributes(a: &MeshAttributes, map: &FaceMap) -> MeshAttributes {
+    let MeshAttributes {
+        typed_maps,
+        vertex_sets,
+        polygon_sets,
+        edge_sets,
+        creases,
+        set_groups,
+        point_uvs,
+        corner_weights,
+        corner_colors,
+        extrude_edge_uses,
+        relative_morphs,
+        smoothing_labels,
+        representations,
+        uv_records,
+        normal_map_order,
+        corner_normals,
+        point_weights,
+        point_colors,
+        degenerate_faces,
+        solid_sketch,
+        current_uv_map,
+    } = a;
+    let mut uses: BTreeMap<String, Vec<[u32; 3]>> = extrude_edge_uses
+        .iter()
+        .map(|(edge, uses)| {
+            let uses = uses
+                .iter()
+                .filter_map(|&[f, a, b]| map.reference(f).map(|f| [f, a, b]))
+                .collect();
+            (edge.clone(), uses)
+        })
+        .collect();
+    if map.shrinks() {
+        uses.retain(|_, uses| !uses.is_empty());
+    }
+    MeshAttributes {
+        typed_maps: typed_maps
+            .iter()
+            .map(|(name, m)| (name.clone(), carried_typed_map(m, map)))
+            .collect(),
+        vertex_sets: vertex_sets.clone(),
+        polygon_sets: polygon_sets
+            .iter()
+            .map(|(name, set)| (name.clone(), map.references(set)))
+            .collect(),
+        edge_sets: edge_sets.clone(),
+        creases: creases.clone(),
+        set_groups: set_groups.clone(),
+        point_uvs: point_uvs.clone(),
+        corner_weights: picked_rows(corner_weights, map),
+        corner_colors: picked_rows(corner_colors, map),
+        extrude_edge_uses: uses,
+        relative_morphs: relative_morphs.clone(),
+        smoothing_labels: map.picked(smoothing_labels, false),
+        representations: map.picked(representations, false),
+        uv_records: picked_rows(uv_records, map),
+        normal_map_order: normal_map_order.clone(),
+        corner_normals: picked_rows(corner_normals, map),
+        point_weights: point_weights.clone(),
+        point_colors: point_colors.clone(),
+        degenerate_faces: map.references(degenerate_faces),
+        solid_sketch: solid_sketch.clone(),
+        current_uv_map: current_uv_map.clone(),
+    }
+}
+
+/// Named per-corner maps, each picked.
+fn picked_rows<R: Clone>(
+    maps: &BTreeMap<String, Vec<R>>,
+    map: &FaceMap,
+) -> BTreeMap<String, Vec<R>> {
+    maps.iter()
+        .map(|(name, rows)| (name.clone(), map.picked(rows, true)))
+        .collect()
+}
+
+/// A typed map's corner rows follow the polygons; its point values stay.
+fn carried_typed_map(m: &TypedMap, map: &FaceMap) -> TypedMap {
+    let TypedMap {
+        kind,
+        dimension,
+        zero_default,
+        points,
+        corners,
+    } = m;
+    TypedMap {
+        kind: kind.clone(),
+        dimension: *dimension,
+        zero_default: *zero_default,
+        points: points.clone(),
+        corners: map.picked(corners, true),
+    }
+}
+
 /// Old code against new code on random meshes.
 #[cfg(test)]
 mod old_vs_new;
+/// Random valid meshes for the old-versus-new checks.
+#[cfg(test)]
+pub(crate) mod test_meshes;
 
 #[cfg(test)]
 mod tests {
