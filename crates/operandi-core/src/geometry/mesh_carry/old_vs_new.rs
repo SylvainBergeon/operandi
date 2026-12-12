@@ -264,6 +264,23 @@ fn permute_faces_matches_the_old_code() {
 }
 
 #[test]
+fn a_copy_matches_carrying_in_place() {
+    for round in 0..ROUNDS {
+        let mut r = Random(round ^ 0xc0b1);
+        let mesh = random_mesh(&mut r);
+        let n = mesh.faces.len();
+        let map = if r.chance(50) {
+            FaceMap::removal(n, &random_removal(&mut r, n)).unwrap()
+        } else {
+            FaceMap::permutation(n, &random_permutation(&mut r, n)).unwrap()
+        };
+        let mut in_place = mesh.clone();
+        carry_faces(&mut in_place, &map);
+        assert_eq!(super::carried_faces(&mesh, &map), in_place, "round {round}");
+    }
+}
+
+#[test]
 fn refusals_match_and_leave_the_mesh_alone() {
     let mut r = Random(7);
     let mesh = random_mesh(&mut r);

@@ -349,3 +349,71 @@ fn the_random_meshes_are_valid() {
             .unwrap_or_else(|e| panic!("round {round}: {e}"));
     }
 }
+
+/// Polygons in the speed probes' mesh.
+pub(crate) const PROBE_FACES: usize = 1_000_000;
+
+/// A million quads in a strip, with one UV map (record ids on) and one
+/// normal map, for the opt-in speed probes.
+pub(crate) fn probe_mesh() -> Mesh {
+    let quads = PROBE_FACES;
+    let mut mesh = Mesh {
+        vertices: (0..=quads)
+            .flat_map(|i| [DVec3::new(i as f64, 0., 0.), DVec3::new(i as f64, 1., 0.)])
+            .collect(),
+        ..Default::default()
+    };
+    let corners = |i: u32| [2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1];
+    *mesh.faces = (0..quads as u32)
+        .map(|i| Face {
+            vertices: corners(i).to_vec(),
+            uv: None,
+            material: "Default".into(),
+            smooth: true,
+            part: None,
+            material_label: None,
+        })
+        .collect();
+    let uv = |v: u32| DVec2::new((v / 2) as f64 * 1e-6, (v % 2) as f64);
+    mesh.uv_maps.insert(
+        "UV".into(),
+        (0..quads as u32)
+            .map(|i| corners(i).iter().map(|&v| Some(uv(v))).collect())
+            .collect(),
+    );
+    mesh.attributes.uv_records.insert(
+        "UV".into(),
+        (0..quads as u32)
+            .map(|i| corners(i).iter().map(|&v| Some(v)).collect())
+            .collect(),
+    );
+    mesh.attributes.corner_normals.insert(
+        "Normals".into(),
+        vec![NormalRow::filled(4, DVec3::Z); quads],
+    );
+    mesh.attributes.normal_map_order.push("Normals".into());
+    mesh
+}
+
+/// Time and peak memory above the start (MB) of `f`, on Linux (memory 0
+/// elsewhere): the peak counter is reset first through
+/// `/proc/self/clear_refs`.
+pub(crate) fn measure<T>(f: impl FnOnce() -> T) -> (T, std::time::Duration, u64) {
+    let status = |key: &str| -> u64 {
+        std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .and_then(|s| {
+                s.lines()
+                    .find(|l| l.starts_with(key))
+                    .and_then(|l| l.split_whitespace().nth(1)?.parse().ok())
+            })
+            .unwrap_or(0)
+    };
+    let _ = std::fs::write("/proc/self/clear_refs", "5");
+    let before = status("VmRSS:");
+    let start = std::time::Instant::now();
+    let out = f();
+    let time = start.elapsed();
+    let peak = status("VmHWM:").saturating_sub(before) / 1024;
+    (out, time, peak)
+}
