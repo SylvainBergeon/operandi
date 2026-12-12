@@ -6,21 +6,17 @@
 //!
 //! Built: Render Camera, Frame Width / Height, Maximum Quality, Noise
 //! Threshold, the three ray depths, Maximum Radiance, the Global
-//! Illumination tab's Caustics section (Direct Caustics spec v1),
-//! Convergence Target and Max Render Time (Preview only). Left off until
+//! Illumination tab (render_item_gi_ui.rs), Convergence Target and Max Render Time (Preview only). Left off until
 //! built (RI-14, RI-B05/B06): User Channels and Tags tabs, Apply Preset,
 //! Ray Tracing Engine, Resolution Unit / DPI, Pixel Aspect Ratio, Render
 //! Region, Antialiasing Filter, the Geometry and Displacement rows, and
 //! the frame size's value presets and link (UIC-55/56, which the form
 //! doesn't have yet).
 use crate::form::Unit;
-use crate::form::rows::{check_d, choice_d, number_d};
+use crate::form::rows::{check_d, number_d};
 use crate::unavailable::Gate;
 use crate::*;
-use operandi_core::render_settings::{
-    Caustics, MAX_DEPTH, MAX_FRAME, MAX_LOCAL_PHOTONS, MAX_TOTAL_PHOTONS, PANEL_MAX_SAMPLES,
-    RenderSettings,
-};
+use operandi_core::render_settings::{MAX_DEPTH, MAX_FRAME, PANEL_MAX_SAMPLES, RenderSettings};
 
 /// The Render item's tabs (RI-10), top to bottom.
 pub(crate) const FRAME_TAB: &str = "Frame";
@@ -78,7 +74,9 @@ impl Operandi {
                 settings_tab(ui, &mut s, &defaults, cycles_only, &mut note);
             } else if tab == GI_TAB {
                 ui.gated_ui(cycles_only, |ui| {
-                    global_illumination_tab(ui, &mut s, &defaults, &mut note)
+                    crate::render::render_item_gi_ui::global_illumination_tab(
+                        ui, &mut s, &defaults, &mut note,
+                    )
                 });
             } else if tab == PREVIEW_TAB {
                 preview_tab(ui, &mut s, &defaults, &mut note);
@@ -449,76 +447,6 @@ fn cycles_rows(
             0.0..=1e6,
             "Bounced light brighter than this is clamped, to stop fireflies. 0 is off. \
              What the camera sees directly is never clamped; keep it above 1",
-        ));
-    });
-}
-
-/// The Global Illumination tab's Caustics section (Direct Caustics spec
-/// v1). Indirect Caustics moved here from Settings ▸ More (DC-Q05). The
-/// photon rows grey out while Direct Caustics is off (UIC-92); Operandi
-/// keeps them but doesn't count photons (DC-Q02, provisional).
-fn global_illumination_tab(
-    ui: &mut Ui,
-    s: &mut RenderSettings,
-    defaults: &RenderSettings,
-    note: &mut impl FnMut(Response),
-) {
-    crate::form::rows::section(ui, "Caustics", false, |ui| {
-        let d = &defaults.direct_caustics;
-        let dc = &mut s.direct_caustics;
-        // UIC-87: a checkbox row has no left label.
-        note(check_d(
-            ui,
-            "Direct Caustics",
-            &mut dc.enabled,
-            d.enabled,
-            "Lights focused by glass and liquids throw bright patterns on what they \
-             land on. Each light's Affect Caustics sets its share; glass needs smooth \
-             shading",
-        ));
-        ui.gated_ui(
-            crate::unavailable::unless(dc.enabled, "Direct Caustics is off"),
-            |ui| {
-                note(number_d(
-                    ui,
-                    "Total Photons",
-                    &mut dc.total_photons,
-                    d.total_photons,
-                    Unit::Count,
-                    1..=MAX_TOTAL_PHOTONS,
-                    "Kept with the scene. Operandi traces caustics without photons: \
-                     raise Maximum Quality for cleaner caustics",
-                ));
-                note(number_d(
-                    ui,
-                    "Local Photons",
-                    &mut dc.local_photons,
-                    d.local_photons,
-                    Unit::Count,
-                    1..=MAX_LOCAL_PHOTONS,
-                    "Kept with the scene. Operandi traces caustics without photons, so \
-                     this doesn't change the render yet",
-                ));
-                note(check_d(
-                    ui,
-                    "Walkthrough Mode",
-                    &mut dc.walkthrough,
-                    d.walkthrough,
-                    "Kept with the scene. Operandi works caustics out again every \
-                     frame, so this doesn't change the render",
-                ));
-            },
-        );
-        let options: Vec<(Caustics, &str)> =
-            Caustics::ALL.iter().map(|&c| (c, c.label())).collect();
-        note(choice_d(
-            ui,
-            "Indirect Caustics",
-            &mut s.caustics,
-            &defaults.caustics,
-            &options,
-            "Whether bounced light focused by mirrors and glass is traced, such as the \
-             sky through a glass. None is faster and cleaner, less real",
         ));
     });
 }

@@ -21,7 +21,7 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = HAUL_ASSIGNMENTS_VERSION;
+const CURRENT_VERSION: u32 = GI_TAB_VERSION;
 
 /// Version 121: Haul column assignments (Channel Haul, CHL-183;
 /// haul_assign.rs). A v120 build would forget them.
@@ -29,6 +29,15 @@ const HAUL_ASSIGNMENTS_VERSION: u32 = 121;
 
 fn has_haul_assignments(scene: &Scene) -> bool {
     !scene.animation.hauls.is_empty()
+}
+
+/// Version 122: the Render item's Global Illumination rows (ambient,
+/// indirect; global_illumination.rs). Older builds would refuse the
+/// unknown `gi` field. (121 is taken by Channel Haul #1172.)
+const GI_TAB_VERSION: u32 = 122;
+
+fn has_gi_tab_rows(scene: &Scene) -> bool {
+    !scene.render.gi.is_default()
 }
 
 /// Version 120: a Surface or Curve Generator with Max Points (#1168,
@@ -1372,7 +1381,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 24] = [
+    let checks: [(VersionCheck, u32); 25] = [
+        (has_gi_tab_rows, GI_TAB_VERSION),
         (has_haul_assignments, HAUL_ASSIGNMENTS_VERSION),
         (has_generator_limits, GENERATOR_LIMIT_VERSION),
         (has_transform_stack, TRANSFORM_STACK_VERSION),
@@ -2125,8 +2135,22 @@ fn settle_document(
     Ok((scene, doc.preset))
 }
 
+/// `check_newer_features` for the Render item's rows (version 122 on).
+fn check_newer_render_rows(doc: &Document) -> Result<()> {
+    let rows: [(VersionCheck, u32, &str); 1] =
+        [(has_gi_tab_rows, GI_TAB_VERSION, "Global Illumination rows")];
+    match rows
+        .into_iter()
+        .find(|(has, version, _)| doc.version < *version && has(&doc.scene))
+    {
+        Some((_, version, what)) => Err(format!("{what} require native version {version}")),
+        None => Ok(()),
+    }
+}
+
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    check_newer_render_rows(doc)?;
     if doc.version < HAUL_ASSIGNMENTS_VERSION && has_haul_assignments(&doc.scene) {
         return Err(format!(
             "Haul assignments require native version {HAUL_ASSIGNMENTS_VERSION}"

@@ -497,16 +497,16 @@ pub const RENDER_FIELDS: &[(&str, &str)] = &[
         "Direct Caustics: lights (by their affect_caustics) throw caustics through glass (default false)",
     ),
     (
-        "total_photons",
-        "Total Photons, 1-100000000 (default 100000); kept, Operandi's caustics don't count photons",
+        "ambient_intensity",
+        "GI tab Ambient Intensity, W/sr/m2: even light from every direction, unseen by the camera (default 0)",
     ),
     (
-        "local_photons",
-        "Local Photons, 1-10000 (default 32); kept, Operandi's caustics don't count photons",
+        "ambient_color",
+        "GI tab Ambient Color [r, g, b] linear (default [1, 1, 1])",
     ),
     (
-        "walkthrough",
-        "Walkthrough Mode (default false); kept, doesn't change the render",
+        "indirect_illumination",
+        "bool: GI tab Indirect Illumination; false cuts bounced light off matte surfaces (default true). Its Bounces is diffuse_depth",
     ),
     (
         "exposure",
@@ -598,9 +598,9 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "max_radiance": r.max_radiance,
         "caustics": r.caustics.label(),
         "direct_caustics": r.direct_caustics.enabled,
-        "total_photons": r.direct_caustics.total_photons,
-        "local_photons": r.direct_caustics.local_photons,
-        "walkthrough": r.direct_caustics.walkthrough,
+        "ambient_intensity": r.gi.ambient_intensity,
+        "ambient_color": r.gi.ambient_color,
+        "indirect_illumination": r.gi.indirect,
         "bloom": r.post.bloom.enabled,
         "bloom_threshold": r.post.bloom.threshold,
         "bloom_intensity": r.post.bloom.intensity,
@@ -623,6 +623,23 @@ pub fn render_settings_get(e: &Editor, args: &Map<String, Value>) -> Result<Valu
         "units": units(RENDER_FIELDS),
         "note": "Without a camera, renders use the viewport's size. render's width/height/samples override these for one render.",
     }))
+}
+
+/// `render_settings_set`'s Global Illumination tab fields.
+fn set_gi<'a>(
+    gi: &mut operandi_core::render_settings::GlobalIllumination,
+    get: &impl Fn(&str) -> Option<&'a Value>,
+) -> Result<()> {
+    if let Some(v) = get("ambient_intensity") {
+        gi.ambient_intensity = number("ambient_intensity", v)?;
+    }
+    if let Some(v) = get("ambient_color") {
+        gi.ambient_color = rgb("ambient_color", v)?;
+    }
+    if let Some(v) = get("indirect_illumination") {
+        gi.indirect = flag("indirect_illumination", v)?;
+    }
+    Ok(())
 }
 
 /// `render_settings_set`: one "Render Settings" undo step.
@@ -667,15 +684,7 @@ pub fn render_settings_set(e: &mut Editor, args: &Map<String, Value>) -> Result<
     if let Some(v) = get("direct_caustics") {
         s.direct_caustics.enabled = flag("direct_caustics", v)?;
     }
-    if let Some(v) = get("total_photons") {
-        s.direct_caustics.total_photons = whole("total_photons", v)?;
-    }
-    if let Some(v) = get("local_photons") {
-        s.direct_caustics.local_photons = whole("local_photons", v)?;
-    }
-    if let Some(v) = get("walkthrough") {
-        s.direct_caustics.walkthrough = flag("walkthrough", v)?;
-    }
+    set_gi(&mut s.gi, &get)?;
     let (b, g) = (&mut s.post.bloom, &mut s.post.glare);
     if let Some(v) = get("bloom") {
         b.enabled = flag("bloom", v)?;

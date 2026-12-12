@@ -1549,9 +1549,10 @@ pub fn mix_type(blend: operandi_core::camera_light::LightBlend) -> u32 {
 
 /// LP-DM-01: the scene's dome lights as one even world radiance (linear
 /// RGB): colour × Radiance × (1 − Dissolve), added to the world for every
-/// ray but camera rays.
+/// ray but camera rays. The Render item's Ambient Intensity and Color
+/// (GI tab) add to it: the same even light, unseen by the camera.
 pub fn scene_dome(scene: &Scene) -> [f32; 3] {
-    let mut out = [0.0f64; 3];
+    let mut out = scene.render.gi.ambient_radiance();
     for item in &scene.items {
         let Some(l) = item.light.as_ref() else {
             continue;
@@ -2191,7 +2192,8 @@ impl Rays {
     /// A scene's Render item rows.
     pub fn from_render(r: &operandi_core::render_settings::RenderSettings) -> Self {
         Self {
-            depths: [r.diffuse_depth, r.reflection_depth, r.refraction_depth],
+            // GI tab: Indirect Illumination off cuts diffuse bounces to 0.
+            depths: [r.diffuse_bounces(), r.reflection_depth, r.refraction_depth],
             max_bounces: r.max_bounces(),
             max_radiance: r.max_radiance as f32,
             caustics: [r.caustics.reflective(), r.caustics.refractive()],
@@ -5768,6 +5770,26 @@ mod tests {
         assert_eq!(scene_dome(&scene), [0.0; 3]);
         let s = Settings::studio(8, 8, view()).with_scene_lights(&scene);
         assert_eq!(s.dome, [0.0; 3]);
+    }
+
+    /// GI tab: Ambient Intensity × Color adds to the even world light
+    /// (with dome lights, or alone), and Indirect Illumination off cuts
+    /// only the diffuse bounces.
+    #[test]
+    fn ambient_light_and_indirect_switch_reach_cycles() {
+        let (mut scene, _) = one_light(LightKind::Dome, Default::default());
+        scene.render.gi.ambient_intensity = 0.5;
+        scene.render.gi.ambient_color = [1.0, 0.0, 0.5];
+        assert_eq!(scene_dome(&scene), [3.5, 3.0, 3.25]);
+        let mut lone = Scene::default();
+        lone.render.gi = scene.render.gi.clone();
+        let s = final_settings(&lone, 8, 8, view(), &[]);
+        assert_eq!(s.dome, [0.5, 0.0, 0.25]);
+        let mut r = operandi_core::render_settings::RenderSettings::new_scene();
+        r.gi.indirect = false;
+        let rays = Rays::from_render(&r);
+        assert_eq!(rays.depths, [0, 4, 8]);
+        assert_eq!(rays.max_bounces, 8);
     }
 
     /// LM-01 / LM-04 scale a lamp; LP-22 names its light group.

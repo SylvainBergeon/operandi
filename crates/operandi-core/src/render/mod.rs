@@ -8,6 +8,7 @@ pub mod camera_light_defaults;
 pub mod camera_props;
 pub mod environment;
 pub(crate) mod environment_channels;
+pub mod global_illumination;
 pub mod light_path_expressions;
 pub mod locator;
 pub mod locator_shape;
