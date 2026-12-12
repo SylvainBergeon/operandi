@@ -145,7 +145,7 @@ pub struct RenderSettings {
     #[serde(skip_serializing_if = "DirectCaustics::is_default")]
     pub direct_caustics: DirectCaustics,
     /// The Global Illumination tab's ambient, indirect, environment and
-    /// irradiance rows (global_illumination.rs). Native version 120; left
+    /// irradiance rows (global_illumination.rs). Native version 122; left
     /// out of files while they are the defaults.
     #[serde(skip_serializing_if = "GlobalIllumination::is_default")]
     pub gi: GlobalIllumination,

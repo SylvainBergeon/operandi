@@ -23,10 +23,11 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // main's 97 (stack rows), 99 (generators) and 100.
 const CURRENT_VERSION: u32 = GI_TAB_VERSION;
 
-/// Version 120: the Render item's Global Illumination rows (ambient,
+/// Version 122: the Render item's Global Illumination rows (ambient,
 /// indirect, environment and irradiance; global_illumination.rs). A v119
-/// build would refuse the unknown `gi` field.
-const GI_TAB_VERSION: u32 = 120;
+/// build would refuse the unknown `gi` field. (120 and 121 are taken by
+/// the bug batch #1173 and Channel Haul #1172.)
+const GI_TAB_VERSION: u32 = 122;
 
 fn has_gi_tab_rows(scene: &Scene) -> bool {
     !scene.render.gi.is_default()

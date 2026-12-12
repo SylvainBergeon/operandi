@@ -302,7 +302,7 @@ fn affect_caustics_edits_undo_and_save() {
 }
 
 /// Global Illumination tab (mapping plan 2026-12-12): its rows save and
-/// reopen at version 120, are left out of files at their defaults (old
+/// reopen at version 122, are left out of files at their defaults (old
 /// scenes keep their version and render), an older-version file holding
 /// them is refused, and bad values are refused.
 #[test]
@@ -337,11 +337,11 @@ fn global_illumination_rows_save_and_reopen() {
     };
     e.dispatch(Command::SetRenderSettings(on.clone())).unwrap();
     let bytes = persistence::encode(&e.scene).unwrap();
-    assert_eq!(version(&bytes), 120);
+    assert_eq!(version(&bytes), 122);
     let back = persistence::decode(&bytes).unwrap();
     assert_eq!(back.render, on);
     let err = persistence::decode(&as_version(&bytes, 119)).unwrap_err();
-    assert!(err.contains("version 120"), "{err}");
+    assert!(err.contains("version 122"), "{err}");
     e.dispatch(Command::Undo).unwrap();
     assert!(e.scene.render.gi.is_default());
     for bad in [
