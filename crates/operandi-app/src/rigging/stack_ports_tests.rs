@@ -230,3 +230,35 @@ fn ng288c_a_step_value_maps_on_its_step_from_the_panels_menus() {
         assert_eq!(port_target(&parts), Some((mesh, group.to_owned())));
     }
 }
+
+/// Sylvain's QA: a middle-drag cut across a value wire on the Mesh Stack
+/// graph removes its link, as Delete on the selected wire does.
+#[test]
+fn ng288c_a_cut_across_a_value_wire_removes_its_link() {
+    let (mut app, mesh, op, locator) = setup();
+    let prefix = format!("op{op}.");
+    let key = operandi_core::meshop_channels::names(&app.editor.scene, mesh)
+        .into_iter()
+        .find_map(|c| {
+            c.strip_prefix(&prefix)
+                .filter(|k| !k.contains('.'))
+                .map(str::to_owned)
+        })
+        .expect("a plain value");
+    app.execute(&format!(
+        "operandi.graph.connect level:stack:{mesh} from:item:{locator}.pos.X to:op:{op}.{key}"
+    ));
+    let g = stack_level::build(&app.editor, mesh).unwrap();
+    let wire = g
+        .wires
+        .iter()
+        .find(|w| w.to_port == key)
+        .map(super::stack_add::wire_id)
+        .unwrap_or_else(|| panic!("no value wire: {}", app.status));
+    event(&mut app, mesh, CanvasEvent::Cut { wires: vec![wire] });
+    let g = stack_level::build(&app.editor, mesh).unwrap();
+    assert!(!g.wires.iter().any(|w| w.to_port == key), "{}", app.status);
+    app.run(Command::Undo);
+    let g = stack_level::build(&app.editor, mesh).unwrap();
+    assert!(g.wires.iter().any(|w| w.to_port == key));
+}

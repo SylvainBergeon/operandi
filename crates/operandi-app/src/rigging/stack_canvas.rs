@@ -677,6 +677,16 @@ impl Operandi {
                     lines.push(format!("operandi.graph.openLevel level:stack:{other}"));
                 }
             }
+            // A cut line (NG-184a, middle-drag) disconnects the wires it
+            // crossed, as Delete does a selected one (Sylvain's QA).
+            CanvasEvent::Cut { wires } => {
+                for w in wires.iter().filter_map(|id| super::stack_add::wire(g, id)) {
+                    lines.push(format!(
+                        "operandi.graph.disconnect level:{level} from:{}.{} to:{}.{}",
+                        w.from, w.from_port, w.to, w.to_port
+                    ));
+                }
+            }
             CanvasEvent::DeleteKey { .. } => {
                 if let Some(w) = self
                     .schematic

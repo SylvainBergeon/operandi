@@ -223,6 +223,7 @@ impl CanvasNav for PresetNav<'_> {
 }
 
 /// One frame's canvas model and what its ids stand for.
+#[derive(Default)]
 pub(super) struct RigModel {
     pub model: CanvasModel,
     /// Per wire, by index (its canvas id): what selecting it selects;

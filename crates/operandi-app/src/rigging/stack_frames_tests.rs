@@ -904,3 +904,31 @@ fn ng288c_a_frame_opened_by_a_gesture_keeps_the_pointer_for_its_menu() {
     st.open(4242);
     assert_eq!(st.pointer, Pos2::new(300., 200.));
 }
+
+/// Sylvain's QA: a value wire's inside stretch in a frame is the rig link
+/// it continues, so it selects, deletes and cuts (middle-drag) as that
+/// link.
+#[test]
+fn ng288c_a_frames_value_wire_inside_stands_for_its_rig_link() {
+    use super::schematic_canvas::RigModel;
+    use super::stack_frames::bank_link;
+    use crate::node_canvas::model::Wire;
+    let mut built = RigModel::default();
+    let link = (42, "Count".to_owned());
+    built.push_segment(
+        Wire {
+            from: PortRef::new("item:20", "Count", Side::Output),
+            to: PortRef::new("item:7", "in:op5.count", Side::Input),
+            ..Wire::default()
+        },
+        Some(link.clone()),
+    );
+    let inside = key_in(7, "bank/in:op5.count");
+    assert_eq!(bank_link(&built, "item:7", &inside), Some(link));
+    // A mesh field's bank wire stands for nothing on the rig.
+    assert_eq!(
+        bank_link(&built, "item:7", &key_in(7, "bank/op:5.driver")),
+        None
+    );
+    assert_eq!(bank_link(&built, "item:8", &inside), None);
+}

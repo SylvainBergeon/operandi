@@ -22,6 +22,7 @@
 //! the `mesh` output's inner dot; the linked mesh isn't drawn inside.
 
 use super::schematic_canvas::RigModel;
+use super::schematic_ui::WireSelection;
 use super::stack_canvas::stack_model;
 use super::stack_frame_flow::FrameFlow;
 use crate::node_canvas::model::{
@@ -235,6 +236,20 @@ pub(super) fn rig_event(
         CanvasEvent::RemovePort(p) => CanvasEvent::RemovePort(back(p)),
         other => other.clone(),
     }
+}
+
+/// The rig link a frame's value wire (`bank/in:op5.count`) continues: the
+/// rig wire on the frame node `key`'s port of that name.
+pub(super) fn bank_link(built: &RigModel, key: &str, wire: &str) -> Option<WireSelection> {
+    let name = split(wire)?.1.strip_prefix("bank/")?;
+    value_of(name)?;
+    let i = built.model.wires.iter().position(|w| {
+        !in_frame(&w.id)
+            && [&w.from, &w.to]
+                .iter()
+                .any(|e| e.node.0 == key && e.port == name)
+    })?;
+    built.wire_key(i)
 }
 
 /// A frame port's rig name: `in:op5.count` is the mesh node's `op5.count`.
@@ -893,7 +908,18 @@ impl Operandi {
         }
         built.model.boxes.extend(boxes);
         for w in wires {
-            built.push_display_wire(w);
+            // A value's inside stretch is the rig link it continues: it
+            // selects, deletes and cuts as that link (Sylvain's QA).
+            match bank_link(built, &key, &w.id) {
+                Some(link) => built.push_segment(
+                    Wire {
+                        ignores_pointer: false,
+                        ..w
+                    },
+                    Some(link),
+                ),
+                None => built.push_display_wire(w),
+            }
         }
         self.schematic.frames.push(Frame {
             item,
