@@ -14,4 +14,4 @@
   `mtlxgroup:<graph>-<step>…` (NG-360). Tests: `node_graph_scope_tests.rs`,
   `ng311a_a_double_click_on_a_group_cards_mark_asks_to_go_in`. Nothing
   saved changes. Saving board groups as MaterialX nodegraphs is still to
-  do. Not hand-checked on a Mac yet.
+  do. Checked by hand on a Mac (Sylvain).
