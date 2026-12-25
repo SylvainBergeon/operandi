@@ -632,15 +632,54 @@ fn scripts() -> Vec<(&'static str, Script)> {
                 input(520., 120., 0) + vec2(-60., 200.),
             )
         }),
-        ("drag an unwired input pans (D3)", |r, l| {
-            drag(
-                r,
-                l,
-                PointerButton::Primary,
-                input(0., 0., 1),
-                input(0., 0., 1) + vec2(60., 200.),
-            )
-        }),
+        (
+            "drag an unwired input onto empty space draws nothing (NG-180)",
+            |r, l| {
+                drag(
+                    r,
+                    l,
+                    PointerButton::Primary,
+                    input(0., 0., 1),
+                    input(0., 0., 1) + vec2(60., 200.),
+                )
+            },
+        ),
+        (
+            "new wire from an unwired input onto an output (NG-180)",
+            |r, l| {
+                drag(
+                    r,
+                    l,
+                    PointerButton::Primary,
+                    input(260., 200., 1),
+                    output(0., 0.),
+                )
+            },
+        ),
+        (
+            "new wire from an input onto a layer's output does nothing",
+            |r, l| {
+                drag(
+                    r,
+                    l,
+                    PointerButton::Primary,
+                    input(260., 200., 1),
+                    output(260., 0.),
+                )
+            },
+        ),
+        (
+            "new wire from an input onto another input does nothing",
+            |r, l| {
+                drag(
+                    r,
+                    l,
+                    PointerButton::Primary,
+                    input(260., 200., 1),
+                    input(0., 0., 1),
+                )
+            },
+        ),
         ("double-click a stub shows its box (NE-07)", |r, l| {
             double_click(r, l, input(260., 200., 0) - vec2(24., 0.))
         }),

@@ -130,7 +130,9 @@ disagree, the specs win until we've talked.
     node, whether Operandi wrote it or not.
   - The number-only raw entries that did the same job leave the Add
     menu (Multiply (Float), Mix (Float), Clamp, Power). The colour
-    entries (Add, Subtract, Multiply, Mix) stay.
+    entries (Add, Subtract, Multiply, Mix) stay, in a submenu named
+    **Color**, so Value's Math is the only "Math" in the menu
+    (Sylvain, 2026-12-26). Invert (a number node) moves to Value.
   - **Expression isn't offered on materials**: MaterialX has no node
     for a formula.
   - **They calculate as MaterialX does** (Sylvain, 2026-12-25), which

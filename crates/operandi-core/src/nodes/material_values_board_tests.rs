@@ -72,17 +72,23 @@ fn ng271_the_add_menu_offers_the_shared_set_and_not_its_raw_doubles() {
         .filter(|k| k.menu == "Value")
         .map(|k| k.label)
         .collect();
-    assert_eq!(value, ["Math", "Clamp", "Linear Blend", "Switch"]);
+    assert_eq!(value, ["Math", "Clamp", "Linear Blend", "Switch", "Invert"]);
     assert!(CATALOG.iter().all(|k| k.ty == "float" || k.menu != "Value"));
     for gone in ["Multiply (Float)", "Mix (Float)", "Power", "Expression"] {
         assert!(CATALOG.iter().all(|k| k.label != gone), "{gone}");
     }
     // One entry per kind: Clamp is only the shared one.
     assert_eq!(CATALOG.iter().filter(|k| k.label == "Clamp").count(), 1);
-    // The colour entries stay.
+    // The colour entries stay, under Color: Value's Math is the only
+    // "Math" in the menu (Sylvain, 2026-12-26).
     for kept in ["Add", "Subtract", "Multiply", "Mix"] {
-        assert!(CATALOG.iter().any(|k| k.label == kept && k.ty == "color3"));
+        assert!(
+            CATALOG
+                .iter()
+                .any(|k| k.label == kept && k.ty == "color3" && k.menu == "Color")
+        );
     }
+    assert!(CATALOG.iter().all(|k| k.menu != "Math"));
 }
 
 #[test]

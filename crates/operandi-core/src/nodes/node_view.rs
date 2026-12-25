@@ -336,29 +336,29 @@ pub const CATALOG: &[Kind] = &[
         "vector2",
         "ND_texcoord_vector2"
     ),
-    kind!("Add", "Math", "add", "color3", "ND_add_color3"),
+    kind!("Add", "Color", "add", "color3", "ND_add_color3"),
     kind!(
         "Subtract",
-        "Math",
+        "Color",
         "subtract",
         "color3",
         "ND_subtract_color3"
     ),
     kind!(
         "Multiply",
-        "Math",
+        "Color",
         "multiply",
         "color3",
         "ND_multiply_color3"
     ),
-    kind!("Mix", "Math", "mix", "color3", "ND_mix_color3"),
-    kind!("Invert", "Math", "invert", "float", "ND_invert_float"),
+    kind!("Mix", "Color", "mix", "color3", "ND_mix_color3"),
     // NG-271: the shared value nodes, saved as MaterialX float nodes (a
     // Math node starts as add; its Operation picks the node).
     kind!("Math", "Value", "add", "float", "ND_add_float"),
     kind!("Clamp", "Value", "clamp", "float", "ND_clamp_float"),
     kind!("Linear Blend", "Value", "mix", "float", "ND_mix_float"),
     kind!("Switch", "Value", "switch", "float", "ND_switch_float"),
+    kind!("Invert", "Value", "invert", "float", "ND_invert_float"),
     kind!("Remap", "Adjust", "remap", "float", "ND_remap_float"),
     kind!(
         "Smooth Step",

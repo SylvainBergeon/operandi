@@ -233,6 +233,10 @@ A group gathers several nodes in a frame so a big rig reads in parts. Grouping o
 
   To take a node off the page but keep its wires, right-click it and choose **Remove from Page**.
 
+## Wiring (Material Groups)
+
+On a Material Group's board, drag from a free node's output (its dot on the right) to an input row, or from an empty input row to a free node's output, to wire them, as on the rig. Rows only take wires of their own type. Drag from a wired input to pick its wire up: let it go on another input to move it, or on empty space to remove it. A layer's output and the mixing nodes' wires are locked: the layers stack in the Shader Tree. To move the board, drag empty space. Each wire is one undo step.
+
 ## Delete, take off the page, hide (Material Groups)
 
 On a Material Group's board, three keys do three different things to the selected box, with the pointer over the board:
@@ -252,7 +256,7 @@ Right-click empty space on a Material Group's board and open **Add > Value** for
 - On a material, these nodes calculate as MaterialX does, which differs from the rig only at the edges: Linear Blend goes past A and B when Blend is outside 0 to 1, and Clamp gives Max when Min is above Max.
 - Expression isn't offered on materials: MaterialX has no node for a formula.
 
-The colour maths (Add, Subtract, Multiply and Mix for colours) stay under **Add > Math**.
+The colour maths (Add, Subtract, Multiply and Mix for colours) are under **Add > Color**. **Invert** (one minus a number) is under **Add > Value**.
 
 ## Kit nodes (Material Groups)
 

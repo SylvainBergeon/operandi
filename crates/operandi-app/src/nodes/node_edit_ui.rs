@@ -259,7 +259,7 @@ pub(crate) fn board_values(
     };
     ui.strong(&b.title);
     if b.dimmed && b.role == Role::Free {
-        ui.weak("Feeds nothing yet: drag from its output to an input.");
+        ui.weak("Feeds nothing yet: wire its output to an input.");
     }
     match b.role {
         Role::Layer(id) | Role::Mix(id) => {

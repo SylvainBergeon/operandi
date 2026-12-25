@@ -581,7 +581,7 @@ impl Operandi {
             .resizable(true)
             .show_inside(ui, |ui| {
                 ui.strong(&name);
-                ui.weak("Right-click to add nodes · drag outputs to inputs");
+                ui.weak("Right-click to add nodes · drag between ports to wire");
                 ui.checkbox(&mut w.board.as_rendered, "As rendered")
                     .on_hover_text("The read-only form Cycles renders");
                 ui.separator();

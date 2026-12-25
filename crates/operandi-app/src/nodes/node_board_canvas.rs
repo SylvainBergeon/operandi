@@ -224,6 +224,7 @@ pub(crate) fn board_style() -> CanvasStyle {
         port_pick: PortPick::OutputsFirst,
         drag_hit: DragHit::Started,
         edit_any_button: true,
+        drops_other_side: true,
         stub: StubStyle::Tail { length: STUB_TAIL },
         stub_hit: scaled(STUB_HIT),
         keys: KeyFocus::HoveredOrFocusedOffAreas,
@@ -373,8 +374,9 @@ fn row_y(k: usize) -> f32 {
 
 /// An input row. Dragging it lifts its wire when the wire may move,
 /// refuses on a locked one or a row that takes no wires (NE-05), and
-/// pans on an empty row (D3). A row that takes no wires ignores drops
-/// (D2).
+/// starts a new wire on an empty row, to let go on an output (NG-180:
+/// either direction, as on the rig; Sylvain 2026-12-26). A row that
+/// takes no wires ignores drops (D2).
 fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
     let link = board
         .links
@@ -385,7 +387,7 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
             from: PortRef::new(l.from.clone(), l.output.clone(), Side::Output),
         },
         (Some(_), _) | (None, None) => PortDrag::Refuse(MIXING_LOCKED.into()),
-        (None, Some(_)) => PortDrag::Pan,
+        (None, Some(_)) => PortDrag::StartWire,
     };
     // Its MaterialX type's icon (NG-110); a row that takes no wires keeps
     // a small hollow dot (NG-111, plan 3.5).
@@ -414,8 +416,9 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
 }
 
 /// An output row: named only on a box with no inputs. Only a free node's
-/// or a kit node's `out` starts wires (#1412); a layer's refuses. Wires
-/// are never let go on an output (D2).
+/// or a kit node's `out` starts wires (#1412); a layer's refuses. Only
+/// those outputs take a wire drawn from an input (NG-180); a wire never
+/// lands on its own side (`drops_other_side`, D2).
 pub(crate) fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
     let drag = match (name, &b.output_type) {
         (OUT, Some(_)) => PortDrag::StartWire,
@@ -432,8 +435,8 @@ pub(crate) fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
         label: b.inputs.is_empty().then(|| name.to_string()),
         label_colour: Some(theme::text().gamma_multiply(OUTPUT_LABEL * fade(b))),
         colour,
+        drops_ignored: !matches!(drag, PortDrag::StartWire),
         drag,
-        drops_ignored: true,
         removable: false,
         declared: false,
         button: false,
@@ -505,7 +508,10 @@ fn socket<'b>(board: &'b Board, r: &PortRef) -> Option<&'b Socket> {
 
 /// Whether a wire from output `from` may drive input `to` (NE-08): the
 /// types fit and the input isn't on the wire's own node.
-fn accepts(board: &Board, tree: &ShaderTree, group: NodeId, from: &PortRef, to: &PortRef) -> bool {
+fn accepts(board: &Board, tree: &ShaderTree, group: NodeId, a: &PortRef, b: &PortRef) -> bool {
+    let Some((from, to)) = output_first(a, b) else {
+        return false;
+    };
     let Some(target) = socket(board, to).and_then(|s| s.target.as_ref()) else {
         return false;
     };
@@ -590,6 +596,16 @@ fn act_on_events(
 
 /// What letting go of a wire does: wire it, refuse a misfit, disconnect a
 /// lifted wire let go elsewhere; back where it was, nothing.
+/// A wire's two ends as (output, input), whichever it was drawn from
+/// (NG-180); `None` when both are on the same side.
+fn output_first<'r>(a: &'r PortRef, b: &'r PortRef) -> Option<(&'r PortRef, &'r PortRef)> {
+    match (a.side, b.side) {
+        (Side::Output, Side::Input) => Some((a, b)),
+        (Side::Input, Side::Output) => Some((b, a)),
+        _ => None,
+    }
+}
+
 fn wire_action(
     board: &Board,
     from: &PortRef,
@@ -598,11 +614,14 @@ fn wire_action(
 ) -> Option<BoardAction> {
     let target = |r: &PortRef| socket(board, r).and_then(|s| s.target.clone());
     match drop {
-        WireDrop::Compatible { to } => Some(BoardAction::Edit(NodeEdit::Connect {
-            from: from.node.0.clone(),
-            output: from.port.clone(),
-            to: target(to)?,
-        })),
+        WireDrop::Compatible { to } => {
+            let (output, input) = output_first(from, to)?;
+            Some(BoardAction::Edit(NodeEdit::Connect {
+                from: output.node.0.clone(),
+                output: output.port.clone(),
+                to: target(input)?,
+            }))
+        }
         WireDrop::Incompatible { .. } => Some(BoardAction::Refused(TYPES_DONT_FIT.into())),
         WireDrop::Empty => Some(BoardAction::Edit(NodeEdit::Disconnect(target(lifted?)?))),
         WireDrop::Unchanged | WireDrop::Cancelled(_) => None,
