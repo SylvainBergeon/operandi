@@ -390,11 +390,15 @@ second view of that stack.
   port (Sylvain's QA, 2026-12-25): a driven value in the upstream bank,
   a driving one downstream, each with its outside half on the frame's
   edge, where the rig's wire ends, and its inside half wired to the
-  step's value port, so the wire reads through to the step. That inside
-  stretch is the same rig link: clicking it selects the link, Delete
-  and a cut line (NG-184a, middle-drag) remove it (Sylvain's QA,
-  2026-12-25). On a Mesh Stack graph, a cut line disconnects every
-  wire it crosses, as Delete does a selected wire.
+  step's value port, so the wire reads through to the step. Both
+  stretches can be clicked, deleted and cut (NG-184a, middle-drag), and
+  they don't mean the same (Sylvain's QA, 2026-12-25): **outside** the
+  frame the wire is the rig link, and deleting it removes the link only,
+  its ports staying in place (both ends are mapped); **inside**, the
+  stretch stands for the step's value port, and deleting it unmaps the
+  value: the step's port, the frame's port and the link go. On a Mesh
+  Stack graph, a cut line disconnects every wire it crosses, as Delete
+  does a selected wire.
 - **NG-288d** **The item reference node on a Mesh Stack graph**
   (Sylvain, 2026-12-25, plan 6.1). An item on a stack level is one
   node, `item:<id>`, whether a step reads its mesh (NG-281) or its

@@ -22,7 +22,6 @@
 //! the `mesh` output's inner dot; the linked mesh isn't drawn inside.
 
 use super::schematic_canvas::RigModel;
-use super::schematic_ui::WireSelection;
 use super::stack_canvas::stack_model;
 use super::stack_frame_flow::FrameFlow;
 use crate::node_canvas::model::{
@@ -238,20 +237,6 @@ pub(super) fn rig_event(
     }
 }
 
-/// The rig link a frame's value wire (`bank/in:op5.count`) continues: the
-/// rig wire on the frame node `key`'s port of that name.
-pub(super) fn bank_link(built: &RigModel, key: &str, wire: &str) -> Option<WireSelection> {
-    let name = split(wire)?.1.strip_prefix("bank/")?;
-    value_of(name)?;
-    let i = built.model.wires.iter().position(|w| {
-        !in_frame(&w.id)
-            && [&w.from, &w.to]
-                .iter()
-                .any(|e| e.node.0 == key && e.port == name)
-    })?;
-    built.wire_key(i)
-}
-
 /// A frame port's rig name: `in:op5.count` is the mesh node's `op5.count`.
 pub(super) fn rig_port(port: &str) -> &str {
     match value_of(port) {
@@ -282,6 +267,13 @@ fn mesh_links(g: &StackGraph) -> Vec<(u64, String, String)> {
     g.wires
         .iter()
         .filter_map(|w| {
+            // Only what reads the item's mesh or curve: a value wire from
+            // its channels is a rig link, drawn by the rig (NG-288b).
+            if operandi_core::stack_values::split(&w.to_port).is_some()
+                || !matches!(w.from_port.as_str(), stack_level::MESH | stack_level::CURVE)
+            {
+                return None;
+            }
             let from = g.node(&w.from).filter(|n| n.role == "item")?;
             Some((item_of(&from.key)?, w.to.clone(), w.to_port.clone()))
         })
@@ -749,12 +741,12 @@ fn inner_model(
         } else {
             (step, bank)
         };
+        // Picked, deleted and cut as the step's value port (Sylvain's QA).
         wires.push(Wire {
             id: inner_key(item, &format!("bank/{name}")),
             from,
             to,
             colour: value,
-            ignores_pointer: true,
             ..Wire::default()
         });
     }
@@ -907,19 +899,17 @@ impl Operandi {
             }
         }
         built.model.boxes.extend(boxes);
-        for w in wires {
-            // A value's inside stretch is the rig link it continues: it
-            // selects, deletes and cuts as that link (Sylvain's QA).
-            match bank_link(built, &key, &w.id) {
-                Some(link) => built.push_segment(
-                    Wire {
-                        ignores_pointer: false,
-                        ..w
-                    },
-                    Some(link),
-                ),
-                None => built.push_display_wire(w),
-            }
+        // A value's inside stretch is the stack's: it shows selected
+        // when the stack being edited picked it (Sylvain's QA).
+        let picked = self
+            .schematic
+            .frame
+            .selected_wire
+            .clone()
+            .filter(|_| editing);
+        for mut w in wires {
+            w.selected |= split(&w.id).is_some_and(|(_, k)| Some(k) == picked.as_deref());
+            built.push_display_wire(w);
         }
         self.schematic.frames.push(Frame {
             item,

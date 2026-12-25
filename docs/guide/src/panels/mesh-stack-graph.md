@@ -265,10 +265,12 @@ set an Array's count.
   mesh, and carries on inside the frame to the step's value. A value
   that drives something outside leaves through the other edge.
 - **Remove a value wire:** click it to select it and press Delete, or
-  middle-drag across it to cut it. On a rig page, the stretch inside
-  the stack's frame is the same wire: selecting or cutting either part
-  removes the whole link. On the Mesh Stack graph, a middle-drag cuts
-  every wire it crosses.
+  middle-drag across it to cut it. On a rig page the two parts differ:
+  removing the part **outside** the stack's frame removes the link and
+  leaves both ports in place, ready to wire again; removing the part
+  **inside** the frame takes the value off the step, so the step's
+  port, the frame's port and the link all go. On the Mesh Stack graph,
+  a middle-drag cuts every wire it crosses.
 - **What the wire is:** a link from the item's channel into the step's
   value, the same kind of link a wire between two items makes on a rig
   page ([Schematic](../rigging/schematic.md)). It shows on the rig page

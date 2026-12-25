@@ -680,25 +680,13 @@ impl Operandi {
             // A cut line (NG-184a, middle-drag) disconnects the wires it
             // crossed, as Delete does a selected one (Sylvain's QA).
             CanvasEvent::Cut { wires } => {
-                for w in wires.iter().filter_map(|id| super::stack_add::wire(g, id)) {
-                    lines.push(format!(
-                        "operandi.graph.disconnect level:{level} from:{}.{} to:{}.{}",
-                        w.from, w.from_port, w.to, w.to_port
-                    ));
+                for id in wires {
+                    lines.extend(stack_wire_delete(g, level, &id));
                 }
             }
             CanvasEvent::DeleteKey { .. } => {
-                if let Some(w) = self
-                    .schematic
-                    .stack
-                    .selected_wire
-                    .take()
-                    .and_then(|id| super::stack_add::wire(g, &id))
-                {
-                    lines.push(format!(
-                        "operandi.graph.disconnect level:{level} from:{}.{} to:{}.{}",
-                        w.from, w.from_port, w.to, w.to_port
-                    ));
+                if let Some(id) = self.schematic.stack.selected_wire.take() {
+                    lines.extend(stack_wire_delete(g, level, &id));
                 }
                 let keys: Vec<String> = self.schematic.stack.selected.iter().cloned().collect();
                 if !keys.is_empty() {
@@ -750,4 +738,18 @@ fn fit_bounds(model: &CanvasModel, only: Option<&BTreeSet<String>>) -> Rect {
     } else {
         bounds
     }
+}
+
+/// The line deleting (or cutting) wire `id` of a stack level runs: a
+/// frame's value stretch unmaps the value (`stack_value_wires`), any
+/// other wire disconnects.
+fn stack_wire_delete(g: &StackGraph, level: &str, id: &str) -> Option<String> {
+    if let Some(line) = super::stack_value_wires::bank_unmap(level, id) {
+        return Some(line);
+    }
+    let w = super::stack_add::wire(g, id)?;
+    Some(format!(
+        "operandi.graph.disconnect level:{level} from:{}.{} to:{}.{}",
+        w.from, w.from_port, w.to, w.to_port
+    ))
 }
