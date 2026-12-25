@@ -176,6 +176,8 @@ mod big_scene_save;
 mod boolean_smoothed_cuts;
 #[path = "booleans.rs"]
 mod booleans;
+#[path = "borrowed_selection.rs"]
+mod borrowed_selection;
 #[path = "box_haul.rs"]
 mod box_haul;
 #[path = "bridge_clean_spec.rs"]
@@ -495,6 +497,8 @@ mod group_locators;
 mod group_material_extras;
 #[path = "grow_shrink_keeps_tool.rs"]
 mod grow_shrink_keeps_tool;
+#[path = "hard_edge_map.rs"]
+mod hard_edge_map;
 #[path = "haul.rs"]
 mod haul;
 #[path = "haul_assignments.rs"]
