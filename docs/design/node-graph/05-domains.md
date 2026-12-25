@@ -1,6 +1,6 @@
 # Node graphs: domains
 
-**Draft 11, 2026-12-25** (going into a group on a Node Material graph, NG-311a; **Draft 10, 2026-12-21**: a step node makes its mesh the active item and Properties shows the step, NG-287a; **Draft 9, 2026-12-20**: tool presets on the graph from the 5.2 mockup: a canvas beside the form, preset tabs, the chain's layout and edits, read-only factory presets, every edit an undo step, NG-294..299; the step badge and the small orange ▸ mark of the card look, NG-460, NG-465; a stack unfolds on the rig as an open group keeping its ports, NG-465; Mesh Stack graph settled with Sylvain: free layout, order from wires only, drop a step on a chain wire, unplugged steps, delete joins, linked meshes, a stack unfolds and edits on the rig: NG-459..466; group E settled: no inner branches yet, reach bands, shared value nodes, tool form first, bake, stash step, rig to mesh wires; reference nodes; groups per domain; accepted targets). Part of the node graph specification. Pages 02 to
+**Draft 12, 2026-12-25** (value nodes on materials, NG-271; **Draft 11, 2026-12-25**: going into a group on a Node Material graph, NG-311a; **Draft 10, 2026-12-21**: a step node makes its mesh the active item and Properties shows the step, NG-287a; **Draft 9, 2026-12-20**: tool presets on the graph from the 5.2 mockup: a canvas beside the form, preset tabs, the chain's layout and edits, read-only factory presets, every edit an undo step, NG-294..299; the step badge and the small orange ▸ mark of the card look, NG-460, NG-465; a stack unfolds on the rig as an open group keeping its ports, NG-465; Mesh Stack graph settled with Sylvain: free layout, order from wires only, drop a step on a chain wire, unplugged steps, delete joins, linked meshes, a stack unfolds and edits on the rig: NG-459..466; group E settled: no inner branches yet, reach bands, shared value nodes, tool form first, bake, stash step, rig to mesh wires; reference nodes; groups per domain; accepted targets). Part of the node graph specification. Pages 02 to
 04 say what every node graph shares. This page says what each **domain**
 adds on top: its levels, node kinds, types, what a wire is in its data,
 when it evaluates, and what it refuses. Rules continue the numbering,
@@ -111,6 +111,35 @@ disagree, the specs win until we've talked.
   component wires (NG-29) are saved as MaterialX extract and combine
   nodes and read back as component wires, so the file stays standard
   and the graph shows the split ports.
+- **NG-271** **Value nodes on materials** (plan 3.4, Sylvain,
+  2026-12-25; NG-253). The board's Add menu has a **Value** section with
+  Math, Clamp, Linear Blend and Switch, with the rig's names and ports.
+  Each one is saved as **one MaterialX `float` node**, so the file stays
+  standard:
+
+  | Node | MaterialX node | Ports (shown → saved) |
+  |---|---|---|
+  | Math | `add`, `subtract`, `multiply`, `divide`, `min`, `max` or `power`, by its Operation | A → `in1`, B → `in2` |
+  | Clamp | `clamp` | A → `in`, Min → `low`, Max → `high` |
+  | Linear Blend | `mix` | A → `bg`, B → `fg`, Blend → `mix` |
+  | Switch | `switch` | Index → `which`, A … J → `in1` … `in10` |
+
+  - Changing a Math node's **Operation** changes its MaterialX node and
+    keeps its values and wires (one undo step, `operandi.nodes.setOperation`).
+  - **Read back:** any `float` node of those kinds shows as the shared
+    node, whether Operandi wrote it or not.
+  - The number-only raw entries that did the same job leave the Add
+    menu (Multiply (Float), Mix (Float), Clamp, Power). The colour
+    entries (Add, Subtract, Multiply, Mix) stay.
+  - **Expression isn't offered on materials**: MaterialX has no node
+    for a formula.
+  - **They calculate as MaterialX does** (Sylvain, 2026-12-25), which
+    differs from the rig only at the edges: Blend isn't held between 0
+    and 1; when Min is above Max, Max wins; Switch picks among A … J by
+    position, wired or not (Index rounded down, below 0 gives A, above 9
+    gives J).
+  - Switch renders in Cycles and the 3D view as a chain of comparisons
+    and mixes.
 
 ## 4. Mesh (procedural modelling)
 

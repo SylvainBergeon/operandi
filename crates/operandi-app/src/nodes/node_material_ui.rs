@@ -586,7 +586,7 @@ impl Operandi {
                     .on_hover_text("The read-only form Cycles renders");
                 ui.separator();
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    crate::node_edit_ui::board_values(ui, &board, &tree, w, &mut actions);
+                    crate::node_edit_ui::board_values(ui, &board, group, &tree, w, &mut actions);
                 });
             });
         CentralPanel::default()

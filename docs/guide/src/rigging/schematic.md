@@ -243,6 +243,17 @@ On a Material Group's board, three keys do three different things to the selecte
 
 Each is one undo step, and none of them changes the render except Delete.
 
+## Value nodes (Material Groups)
+
+Right-click empty space on a Material Group's board and open **Add > Value** for the same value nodes as on the rig: **Math**, **Clamp**, **Linear Blend** and **Switch**. They have the rig's names and ports (A, B, Min, Max, Blend, Index), and the material is saved as standard MaterialX, so other MaterialX tools read it.
+
+- Select a **Math** node to change its **Operation** in the values panel on the right: Add, Subtract, Multiply, Divide, Minimum, Maximum or Power. The node's title shows the operation, such as Math (subtract). Its values and wires stay, and the change is one undo step.
+- A **Switch** has ten choices, A to J. **Index** picks one by position, rounded down: 0 gives A, 1 gives B, and so on. Below 0 gives A and above 9 gives J, whether that input is wired or not.
+- On a material, these nodes calculate as MaterialX does, which differs from the rig only at the edges: Linear Blend goes past A and B when Blend is outside 0 to 1, and Clamp gives Max when Min is above Max.
+- Expression isn't offered on materials: MaterialX has no node for a formula.
+
+The colour maths (Add, Subtract, Multiply and Mix for colours) stay under **Add > Math**.
+
 ## Kit nodes (Material Groups)
 
 A renderer kit can add **node kinds**, such as a texture its renderer draws. Each one is a layer in the Material Group's Shader Tree (add it from the kit's menu), and on the board it is a box with an output and no mixing node. Drag from its output onto a row of another kit layer that takes that type, such as a kit material's **Base**: the kit's renderer then reads the node there. Rows only take wires of their own type, and the board refuses a wire that would make a loop. Each wire is one undo step.
