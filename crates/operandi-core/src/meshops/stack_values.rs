@@ -22,7 +22,7 @@ use super::stack_level::{StackGraph, StackNode, StackPort, StackWire, item_key, 
 use crate::Scene;
 use crate::meshops::meshop_channels::{self, OpUnit};
 use crate::nodes::graph_model::PortType;
-use crate::rigging::rig_node_maps::map_of;
+use crate::rigging::rig_node_maps::{live, map_of};
 
 /// The rig piece kind a value wire is.
 const LINK: &str = "link";
@@ -114,12 +114,10 @@ pub fn step_ports(scene: &Scene, mesh: u64, op: u64) -> (Vec<StackPort>, Vec<Sta
     let mut ins = Vec::new();
     let mut outs = Vec::new();
     if let Some(m) = map_of(scene, mesh) {
-        m.inputs
-            .iter()
+        live(scene, mesh, &m.inputs)
             .filter(|c| c.starts_with(&own))
             .for_each(|c| push(&mut ins, c));
-        m.outputs
-            .iter()
+        live(scene, mesh, &m.outputs)
             .filter(|c| c.starts_with(&own))
             .for_each(|c| push(&mut outs, c));
     }
@@ -148,7 +146,7 @@ pub fn step_ports(scene: &Scene, mesh: u64, op: u64) -> (Vec<StackPort>, Vec<Sta
 pub fn item_ports(scene: &Scene, mesh: u64, ops: &[u64], item: u64) -> Vec<StackPort> {
     let mut outs = Vec::new();
     if let Some(m) = map_of(scene, item) {
-        m.outputs.iter().for_each(|c| push(&mut outs, c));
+        live(scene, item, &m.outputs).for_each(|c| push(&mut outs, c));
     }
     for l in links(scene) {
         if l.driver == item && on_level(l.driven, l.driven_channel, mesh, ops) {

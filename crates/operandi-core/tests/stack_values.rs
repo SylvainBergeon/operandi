@@ -413,3 +413,135 @@ fn ng288c_mapped_values_and_value_wires_survive_save_and_reopen() {
     assert_eq!(query(&mut back, mesh)["wires"], before["wires"]);
     assert_eq!(query(&mut back, mesh)["nodes"], before["nodes"]);
 }
+
+fn rig_ports(e: &Editor, item: u64) -> (Vec<String>, Vec<String>) {
+    let model = rig_schematic::build(&e.scene);
+    model
+        .nodes
+        .iter()
+        .find(|n| n.key == format!("item:{item}"))
+        .map(|n| (n.inputs.clone(), n.outputs.clone()))
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_deleted_user_channel_leaves_no_port_on_any_node() {
+    let Setup {
+        mut e,
+        mesh,
+        op,
+        locator,
+        count,
+        ..
+    } = setup();
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelAdd item:{locator} name:lod type:integer default:2"),
+    );
+    // Mapped on the rig, shown on the stack level, and wired into a step.
+    ok(
+        &mut e,
+        &format!("operandi.graph.map node:item:{locator} channel:lod as:output"),
+    );
+    ok(
+        &mut e,
+        &format!(
+            "operandi.graph.connect level:stack:{mesh} from:item:{locator}.lod to:op:{op}.{count}"
+        ),
+    );
+    assert!(rig_ports(&e, locator).1.contains(&"lod".to_owned()));
+    let q = query(&mut e, mesh);
+    assert!(names(node(&q, &format!("item:{locator}")), "outputs").contains(&"lod".to_owned()));
+    // Renamed: the ports follow.
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelEdit item:{locator} name:lod rename:detail"),
+    );
+    assert!(rig_ports(&e, locator).1.contains(&"detail".to_owned()));
+    assert!(!rig_ports(&e, locator).1.contains(&"lod".to_owned()));
+    // Deleted: gone from every node, with its link (one undo step).
+    ok(
+        &mut e,
+        &format!("operandi.rig.userChannelRemove item:{locator} name:detail"),
+    );
+    assert!(!rig_ports(&e, locator).1.contains(&"detail".to_owned()));
+    assert!(rig_node_maps::map_of(&e.scene, locator).is_none());
+    let q = query(&mut e, mesh);
+    assert!(
+        q["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| !names(n, "outputs").contains(&"detail".to_owned())),
+        "{q}"
+    );
+    e.dispatch(Command::Undo).unwrap();
+    assert!(rig_ports(&e, locator).1.contains(&"detail".to_owned()));
+}
+
+#[test]
+fn a_step_deleted_from_the_list_leaves_no_value_port() {
+    let Setup {
+        mut e,
+        mesh,
+        op,
+        count,
+        ..
+    } = setup();
+    ok(
+        &mut e,
+        &format!("operandi.graph.map level:stack:{mesh} node:op:{op} channel:{count} as:input"),
+    );
+    let channel = format!("op{op}.{count}");
+    assert!(rig_ports(&e, mesh).0.contains(&channel));
+    e.dispatch(Command::MeshOpCreate(CUBE.into())).unwrap();
+    ok(&mut e, &format!("item.delete item:op:{mesh}:{op}"));
+    assert!(!rig_ports(&e, mesh).0.contains(&channel));
+}
+
+#[test]
+fn a_mapping_left_by_a_channel_deleted_earlier_can_be_taken_off() {
+    let Setup { mut e, locator, .. } = setup();
+    // A file saved before deleting a user channel cleaned its ports up.
+    e.scene
+        .animation
+        .rig
+        .node_maps
+        .push(rig_node_maps::NodeMap {
+            item: locator,
+            inputs: Vec::new(),
+            outputs: vec!["count".to_owned()],
+        });
+    assert!(!rig_ports(&e, locator).1.contains(&"count".to_owned()));
+    ok(
+        &mut e,
+        &format!("operandi.graph.map node:item:{locator} channel:count as:none"),
+    );
+    assert!(rig_node_maps::map_of(&e.scene, locator).is_none());
+    // A real channel is still refused when it isn't mapped.
+    refused(
+        &mut e,
+        &format!("operandi.graph.map node:item:{locator} channel:nothing as:none"),
+    );
+}
+
+#[test]
+fn any_change_to_an_items_ports_drops_its_stale_mappings() {
+    let Setup { mut e, locator, .. } = setup();
+    e.scene
+        .animation
+        .rig
+        .node_maps
+        .push(rig_node_maps::NodeMap {
+            item: locator,
+            inputs: vec!["gone".to_owned()],
+            outputs: Vec::new(),
+        });
+    ok(
+        &mut e,
+        &format!("operandi.graph.map node:item:{locator} channel:pos.X as:output"),
+    );
+    let m = rig_node_maps::map_of(&e.scene, locator).unwrap();
+    assert!(m.inputs.is_empty());
+    assert_eq!(m.outputs, vec!["pos.X".to_owned()]);
+}
