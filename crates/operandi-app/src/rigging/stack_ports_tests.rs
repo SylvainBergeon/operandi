@@ -175,3 +175,58 @@ fn ng288d_the_add_browser_lists_the_scenes_items_and_places_one() {
         app.status
     );
 }
+
+/// Plan 4.11 (#1859, NG-178c / NG-288c): Add Node Port In / Out on a
+/// step value's menu, in the Channels list or Properties, maps it on the
+/// step node with the step's own `graph.map` line, in one undo step.
+#[test]
+fn ng288c_a_step_value_maps_on_its_step_from_the_panels_menus() {
+    use crate::anim::channels_list_menu::{Action, Entry};
+    use crate::form::node_ports::{node_port_line, port_target};
+    use operandi_core::animation::ChannelKey;
+    let (mut app, mesh, op, _) = setup();
+    let prefix = format!("op{op}.");
+    let all = operandi_core::meshop_channels::names(&app.editor.scene, mesh);
+    let channel = all
+        .iter()
+        .find(|c| c.strip_prefix(&prefix).is_some_and(|k| !k.contains('.')))
+        .expect("the step has a plain value")
+        .clone();
+    let key = channel.strip_prefix(&prefix).unwrap().to_owned();
+    let row = vec![ChannelKey::new(mesh, &channel)];
+    let line = format!("operandi.graph.map level:stack:{mesh} node:op:{op} channel:{key} as:input");
+    // The Channels list's entry runs the step's own line.
+    assert_eq!(app.node_port_why(&row, true), None);
+    let action = app.channels_menu_action(Entry::AddNodePortIn, &row);
+    assert_eq!(action, Action::Lines(vec![line.clone()]));
+    app.channels_menu_run(action);
+    let inputs = |app: &crate::Operandi| {
+        map_of(&app.editor.scene, mesh)
+            .map(|m| m.inputs.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(inputs(&app), vec![channel.clone()], "{}", app.status);
+    let g = stack_level::build(&app.editor, mesh).unwrap();
+    assert!(g.node(&format!("op:{op}")).unwrap().input(&key).is_some());
+    let why = app.node_port_why(&row, true).expect("greyed once mapped");
+    assert!(why.contains("already mapped"), "{why}");
+    app.run(Command::Undo);
+    assert!(inputs(&app).is_empty());
+    // Properties: the same line, outputs too.
+    assert_eq!(
+        node_port_line(&row, false),
+        Some(line.replace("as:input", "as:output"))
+    );
+    // A row holding a value's parts maps the value, not the step.
+    if let Some(part) = all
+        .iter()
+        .find(|c| c.starts_with(&prefix) && c.ends_with(".X"))
+    {
+        let group = part.strip_suffix(".X").unwrap();
+        let parts: Vec<ChannelKey> = ["X", "Y", "Z"]
+            .iter()
+            .map(|a| ChannelKey::new(mesh, &format!("{group}.{a}")))
+            .collect();
+        assert_eq!(port_target(&parts), Some((mesh, group.to_owned())));
+    }
+}

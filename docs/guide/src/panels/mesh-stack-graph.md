@@ -247,6 +247,12 @@ set an Array's count.
   something else. The port is the step's own, so the same port shows on
   the mesh's node on a rig page (as `op<id>.<value>`), and the other way
   round. It's one undo step and is saved with the scene.
+- **From the panels:** with the step selected, right-click a value's
+  name in **Properties**, or its row in the **Channels** list, and choose
+  **Add Node Port In** or **Add Node Port Out**. The port appears on the
+  step's node, as if you'd picked it from its **+**. A value with X, Y
+  and Z parts becomes one port. The entry is greyed, with the reason in
+  its hover text, when the value is already a port on that side.
 - **Bring in an item:** right-click empty space or press **Tab**, and
   pick it under **Items** in the browser. Its node gives values only: it
   has **+ OUT**, where you pick the channels to show (Position X…).

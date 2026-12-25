@@ -1,6 +1,6 @@
 # Node graphs: domains
 
-**Draft 11, 2026-12-25** (a rig channel drives a step value through a rig link drawn on the Mesh Stack graph; step value ports with + IN / + OUT; the item reference node gives channel outputs: NG-288b..288d; **Draft 10, 2026-12-21**: a step node makes its mesh the active item and Properties shows the step, NG-287a; **Draft 9, 2026-12-20**: tool presets on the graph from the 5.2 mockup: a canvas beside the form, preset tabs, the chain's layout and edits, read-only factory presets, every edit an undo step, NG-294..299; the step badge and the small orange ▸ mark of the card look, NG-460, NG-465; a stack unfolds on the rig as an open group keeping its ports, NG-465; Mesh Stack graph settled with Sylvain: free layout, order from wires only, drop a step on a chain wire, unplugged steps, delete joins, linked meshes, a stack unfolds and edits on the rig: NG-459..466; group E settled: no inner branches yet, reach bands, shared value nodes, tool form first, bake, stash step, rig to mesh wires; reference nodes; groups per domain; accepted targets). Part of the node graph specification. Pages 02 to
+**Draft 12, 2026-12-25** (a step value's Properties / Channels menu maps it on its step, NG-288c; **Draft 11, 2026-12-25**: a rig channel drives a step value through a rig link drawn on the Mesh Stack graph; step value ports with + IN / + OUT; the item reference node gives channel outputs: NG-288b..288d; **Draft 10, 2026-12-21**: a step node makes its mesh the active item and Properties shows the step, NG-287a; **Draft 9, 2026-12-20**: tool presets on the graph from the 5.2 mockup: a canvas beside the form, preset tabs, the chain's layout and edits, read-only factory presets, every edit an undo step, NG-294..299; the step badge and the small orange ▸ mark of the card look, NG-460, NG-465; a stack unfolds on the rig as an open group keeping its ports, NG-465; Mesh Stack graph settled with Sylvain: free layout, order from wires only, drop a step on a chain wire, unplugged steps, delete joins, linked meshes, a stack unfolds and edits on the rig: NG-459..466; group E settled: no inner branches yet, reach bands, shared value nodes, tool form first, bake, stash step, rig to mesh wires; reference nodes; groups per domain; accepted targets). Part of the node graph specification. Pages 02 to
 04 say what every node graph shares. This page says what each **domain**
 adds on top: its levels, node kinds, types, what a wire is in its data,
 when it evaluates, and what it refuses. Rules continue the numbering,
@@ -379,7 +379,7 @@ second view of that stack.
   as:input|output|none` maps it, one undo step. A wired value shows its
   port even when it isn't mapped, as on the rig. A mapped port with no
   wire shows its ✕ and can be removed (NG-128b). A wire let go on a
-  step's **+** opens the menu and wires the picked value in one step.
+  step's **+** opens the menu and wires the picked value in one step. **Add Node Port In / Out** on the value's row in Properties or the Channels list maps it the same way (NG-178c, plan 4.11).
   Value ports connect as rig links do: numbers, counts and switches
   feed each other (the link converts the value); text doesn't. A step's
   value output may drive another step's value or a rig item's channel
