@@ -288,6 +288,7 @@ Each mesh item with a Mesh Stack is a level of its own too, `stack:<item id>` (`
 - On a rig page, a mesh's stack can also be unfolded in a frame under its node and edited there: `operandi.graph.unfold workspace:40 nodes:item:12` unfolds or folds it, one undo step, saved with the page (see [Unfolded on a rig page](../panels/mesh-stack-graph.md#unfolded-on-a-rig-page)).
 - `operandi.graph.delete level:stack:12 nodes:{op:5}` deletes a step. Deleting a linked item's node stops every step reading it; the item stays in the scene. Base Mesh and Result can't be deleted.
 - A step can't read another step of its own stack: the list couldn't show that branch, so it's refused. Wire in another mesh item instead.
+- A step's values are ports too ([Driving a step's values](../panels/mesh-stack-graph.md#driving-a-steps-values)): `operandi.graph.map level:stack:12 node:op:5 channel:width as:input` shows step 5's `width`; `operandi.graph.connect level:stack:12 from:item:9.pos.X to:op:5.width` drives it from item 9's Position X with a rig link (`operandi.rig.linkAdd driven:12:op5.width driver:9:pos.X`), and `operandi.graph.disconnect level:stack:12 to:op:5.width` removes it. On a stack level an item node maps outputs only.
 
 ## Scenes from other apps
 

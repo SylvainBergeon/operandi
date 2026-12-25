@@ -344,26 +344,63 @@ fn node_item(node: &str) -> Result<u64, String> {
         .map_err(|_| format!("node is item:<id>, not {node}"))
 }
 
+/// The item and channel a node on mesh `mesh`'s stack level maps
+/// (NG-288c, NG-288d): a step's value is the mesh's `op<id>.<key>`; an
+/// item there only gives values, so it maps outputs.
+fn stack_target(
+    e: &Editor,
+    mesh: u64,
+    node: &str,
+    channel: &str,
+    to: MapAs,
+) -> Result<(u64, String), String> {
+    let node = node.trim();
+    if let Some(op) = node.strip_prefix("op:") {
+        let op: u64 = op
+            .parse()
+            .map_err(|_| format!("node is op:<id>, not {node}"))?;
+        let has = e
+            .scene
+            .item(mesh)
+            .and_then(|i| i.mesh_stack.as_ref())
+            .is_some_and(|s| s.ops.iter().any(|o| o.id == op));
+        if !has {
+            return Err(format!("There is no step {op} on stack:{mesh}"));
+        }
+        return Ok((mesh, crate::stack_values::channel(op, channel)));
+    }
+    let item = node_item(node)?;
+    if to == MapAs::Input {
+        return Err("On a Mesh Stack graph an item only gives values: map it as an output".into());
+    }
+    Ok((item, channel.to_owned()))
+}
+
 /// `operandi.graph.map`: map a channel on an item node as an input or an
 /// output, or unmap it (as:none, which removes its wires). One undo step.
 pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<crate::Command>, String> {
     if name != "operandi.graph.map" {
         return Err(format!("{name} isn't a mapping command"));
     }
-    if let Some(level) = text(a, "level")?
-        && !level.trim().eq_ignore_ascii_case("rig")
-    {
-        return Err(format!(
-            "Only the rig level maps channels for now, not {level}"
-        ));
-    }
-    let item = node_item(text(a, "node")?.ok_or("Give node:item:<id>")?)?;
+    let node = text(a, "node")?.ok_or("Give node:item:<id>")?;
     let channel = text(a, "channel")?
         .map(str::trim)
         .filter(|c| !c.is_empty())
         .ok_or("Give channel")?
         .to_owned();
     let to = MapAs::parse(text(a, "as")?.ok_or("Give as:input, output or none")?)?;
+    let (item, channel) = match text(a, "level")?.map(str::trim) {
+        None => (node_item(node)?, channel),
+        Some(l) if l.eq_ignore_ascii_case("rig") => (node_item(node)?, channel),
+        Some(l) => match crate::stack_level::level_item(l) {
+            Some(mesh) => stack_target(e, mesh?, node, &channel, to)?,
+            None => {
+                return Err(format!(
+                    "Only the rig level and Mesh Stack levels map channels, not {l}"
+                ));
+            }
+        },
+    };
     let model = rig_schematic::build_with_drivers(&e.scene, &e.eval.driver_catalog());
     let plan = plan(&e.scene, &model, item, &channel, to)?;
     let label = match to {
