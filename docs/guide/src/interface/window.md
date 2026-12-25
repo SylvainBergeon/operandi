@@ -55,7 +55,10 @@ report a problem.
    active. See [The tool bar](tool-bar.md).
 4. **Panel-group tabs**: click a tab (**Items**, **Shader Tree**,
    **Groups**, **Mesh Stack**) to choose which list fills this panel; the
-   **+** adds another one.
+   **+** adds another one. From the keyboard, hold **Control+Shift** with
+   the pointer over a panel: **Page Up** opens its next tab, **Page Down**
+   the one before, **Home** the first and **End** the last. A 3D or UV view
+   docked with others as tabs works the same way.
 5. **Transform tools**: **Transform**, **Move**, **Rotate** and **Scale**,
    the tools you use most. Their keys are **Y**, **W**, **E** and **R**,
    and they work in every tool bar mode, though this row shows only in
@@ -117,8 +120,15 @@ report a problem.
     back to the automatic plane. Each edit shows the grid and gives you
     one **Work Plane** undo step. A fixed plane is saved with the scene.
 
-    Option-click or right-click **Work Plane** to open **Work Plane Settings**.
-    You can navigate the 3D view and use tools while the settings stay open.
+    Option-click or right-click **Work Plane**, or press **Shift+End**, to
+    open **Work Plane Settings**. The panel closes when you click outside
+    it. Click the circle at its top right to pin it: it then stays open
+    while you navigate and use tools, moves when you drag its top strip,
+    and comes back the next time you start Operandi. Click the circle
+    again to close it.
+    **Work Plane Opacity**, at the bottom of the panel, sets how strongly
+    the work plane's grid draws, from 0% to 100%. **Show Work Plane** above
+    it turns the grid on or off. Both are also in Preferences > Display.
     Use **Position and Rotation** to enter the centre and angles in world
     coordinates. The angles apply in Y, X, Z order. Set all six fields to
     zero to return to Automatic. In **Rotate and Offset**, choose one of
@@ -183,7 +193,11 @@ report a problem.
     its last axis, **X** the first time). Hold **Option**: they read
     **Options**, and a click opens their options (right-click does too).
 23. **Render and Preview**: make a finished picture of your scene
-    (**F9**), or open a live preview of it (**F8**).
+    (**F9**), or open a live preview of it (**F8**). **Shift+F9** renders
+    only the selected meshes and Instancers, hidden ones too: the other
+    meshes are left out, with their shadows and reflections, while the
+    lights and the environment stay. **Cmd+F9** renders everything visible,
+    as **F9** does.
 
 ## Place a locator on the work plane
 
@@ -226,7 +240,9 @@ bar**, which a Mac keeps elsewhere:
   On a Mac they are in the macOS menu bar at the top of the screen.
 - **Save, Undo and Redo** are in the menus on every system: **File >
   Save**, **Edit > Undo** and **Edit > Redo**, or their keys. **Undo**
-  names the change it will take back.
+  names the change it will take back. The undo history holds a limited
+  amount of memory: after a very large change, the oldest steps are
+  dropped, and the message line says how many.
 
 When a tool is active, two more parts appear: the **Tool handles** in the
 3D view (drag an arrow, ring or square to change the selection) and the

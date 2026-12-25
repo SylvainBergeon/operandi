@@ -309,6 +309,7 @@ core/commands -> core/bake
 core/commands -> core/command_registry
 core/commands -> core/curve_tools
 core/commands -> core/deformers
+core/commands -> core/duplication
 core/commands -> core/edges
 core/commands -> core/editor
 core/commands -> core/geometry
@@ -366,6 +367,7 @@ core/duplication -> core/physics
 core/duplication -> core/polygons
 core/duplication -> core/primitives
 core/duplication -> core/render
+core/duplication -> core/rigging
 core/duplication -> core/scene_items
 core/duplication -> core/tools
 core/duplication -> core/transforms
@@ -387,6 +389,7 @@ core/editor -> core/deformers
 core/editor -> core/duplication
 core/editor -> core/edges
 core/editor -> core/geometry
+core/editor -> core/kits
 core/editor -> core/materials
 core/editor -> core/meshblend
 core/editor -> core/meshops
@@ -400,6 +403,7 @@ core/editor -> core/rigging
 core/editor -> core/scene_items
 core/editor -> core/sculpting
 core/editor -> core/selections
+core/editor -> core/shots
 core/editor -> core/slicing
 core/editor -> core/solid_sketch
 core/editor -> core/subdivision
@@ -413,6 +417,7 @@ core/interchange -> core/geometry
 core/interchange -> core/lxo
 core/interchange -> core/materials
 core/interchange -> core/materialx
+core/interchange -> core/meshops
 core/interchange -> core/nodes
 core/interchange -> core/preset
 core/interchange -> core/scene_items
@@ -429,6 +434,7 @@ core/lxo -> core/render
 core/lxo -> core/rigging
 core/lxo -> core/scene_items
 core/materials -> core/commands
+core/materials -> core/duplication
 core/materials -> core/editor
 core/materials -> core/geometry
 core/materials -> core/meshops
@@ -462,8 +468,10 @@ core/meshops -> core/duplication
 core/meshops -> core/edges
 core/meshops -> core/editor
 core/meshops -> core/geometry
+core/meshops -> core/interchange
 core/meshops -> core/materials
 core/meshops -> core/meshblend
+core/meshops -> core/physics
 core/meshops -> core/polygons
 core/meshops -> core/primitives
 core/meshops -> core/rigging
@@ -497,7 +505,6 @@ core/painting -> core/uv
 core/physics -> core/meshops
 core/polygons -> core/commands
 core/polygons -> core/curve_tools
-core/polygons -> core/deformers
 core/polygons -> core/duplication
 core/polygons -> core/edges
 core/polygons -> core/editor
@@ -524,6 +531,7 @@ core/preset -> core/render
 core/preset -> core/rigging
 core/preset -> core/scene_items
 core/preset -> core/uv
+core/primitives -> core/anim
 core/primitives -> core/commands
 core/primitives -> core/curve_tools
 core/primitives -> core/deformers
@@ -536,6 +544,7 @@ core/primitives -> core/transforms
 core/primitives -> core/uv
 core/render -> core/anim
 core/render -> core/commands
+core/render -> core/duplication
 core/render -> core/editor
 core/render -> core/geometry
 core/render -> core/materials
@@ -566,6 +575,7 @@ core/scene_items -> core/render
 core/scene_items -> core/rigging
 core/scene_items -> core/sculpting
 core/scene_items -> core/selections
+core/scene_items -> core/shots
 core/scene_items -> core/subdivision
 core/scene_items -> core/tools
 core/scene_items -> core/uv
@@ -595,6 +605,7 @@ core/slicing -> core/duplication
 core/slicing -> core/edges
 core/slicing -> core/editor
 core/slicing -> core/geometry
+core/slicing -> core/interchange
 core/slicing -> core/polygons
 core/slicing -> core/scene_items
 core/slicing -> core/tools
@@ -622,6 +633,7 @@ core/tools -> core/uv
 core/transforms -> core/commands
 core/transforms -> core/curve_tools
 core/transforms -> core/deformers
+core/transforms -> core/duplication
 core/transforms -> core/edges
 core/transforms -> core/editor
 core/transforms -> core/geometry

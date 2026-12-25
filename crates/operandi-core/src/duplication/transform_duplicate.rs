@@ -79,6 +79,7 @@ pub fn duplicate_for_drag(
         copy.source_display_name = None;
         if mode == TransformDuplicate::Instance && source.is_mesh() {
             copy.instance_of = Some(shown_mesh_source(scene, id));
+            crate::instance_stacks::leave_stack_to_source(&mut copy, source);
             instanced = true;
         }
         // ENV §6: a copied environment gets its own layer ids.
@@ -87,7 +88,6 @@ pub fn duplicate_for_drag(
         }
         // Added one by one, so the next copy's environment ids see it.
         scene.items.push(copy);
-        scene.copy_item_pivot(id, next);
         made.push(next);
         next += 1;
     }

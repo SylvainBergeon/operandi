@@ -114,6 +114,10 @@ struct ViewCamera {
     /// in layouts from builds whose Maximise scaled the lens instead.
     #[serde(default)]
     own_lens: bool,
+    /// LV-35: locked to the other locked flat views (view_lock.rs).
+    /// Missing, so off, in older layouts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    locked: bool,
 }
 
 impl From<&Camera> for ViewCamera {
@@ -128,6 +132,7 @@ impl From<&Camera> for ViewCamera {
             lens: camera.lens,
             near_depth: Some(camera.near_surface_depth()).filter(|d| d.is_finite()),
             own_lens: true,
+            locked: camera.lock.is_some(),
         }
     }
 }
@@ -164,6 +169,7 @@ pub(super) fn camera_from_slot(slot: &Slot) -> Camera {
         } else {
             f64::INFINITY
         },
+        lock: saved.locked.then(Default::default),
         ..Camera::default()
     }
 }
@@ -350,6 +356,8 @@ pub(super) struct Layouts {
     /// set's name, its tabs' names in the order shown. App-wide, like the
     /// stars; sets left out keep their built-in order.
     pub(crate) tab_order: BTreeMap<String, Vec<String>>,
+    /// The user's own toolbox tabs (toolbox_user_tabs.rs), app-wide.
+    pub(crate) user_tabs: Vec<crate::window_layout::toolbox_user_tabs::UserTab>,
     /// The locks a layout without its own starts with: the old app-wide
     /// View > Layout locks (layout-locks.json).
     pub default_locks: LayoutLocks,
@@ -404,6 +412,8 @@ struct StateFile {
     locks: BTreeMap<String, LayoutLocks>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     tab_order: BTreeMap<String, Vec<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    user_tabs: Vec<crate::window_layout::toolbox_user_tabs::UserTab>,
     /// Set once saved layouts with the mode bar at the bottom (the old
     /// Model and Animate default) were moved to the top, its default again
     /// since Jason, 2026-12-14. A file without it gets that move once.
@@ -576,6 +586,7 @@ impl Layouts {
             mru: Vec::new(),
             locks: BTreeMap::new(),
             tab_order: BTreeMap::new(),
+            user_tabs: Vec::new(),
             default_locks: LayoutLocks::default(),
             dialog: None,
             switcher: None,
@@ -665,6 +676,7 @@ pub(super) fn kind_named(name: &str) -> Option<PanelKind> {
         .iter()
         .find(|t| t.name.eq_ignore_ascii_case(name))
         .map(|t| t.kind)
+        .or_else(|| crate::window_layout::kit_panel_tab::kind_named(name))
 }
 
 /// A tab group from a file's slots: unknown kinds become named empty tabs
@@ -714,7 +726,9 @@ impl Operandi {
         self.layouts = Layouts::read(&shipped(), Some(&folder));
         // The toolbox forms' user copies sit in the same Layouts folder
         // (LAY-87).
-        self.forms = crate::toolbox_form::shipped_store(Some(&folder));
+        let forms = crate::toolbox_form::shipped_store(Some(&folder));
+        let before = std::mem::replace(&mut self.forms, forms);
+        self.forms.keep_kit_forms(before);
         for problem in &self.forms.problems {
             log_ring::log_line!("Forms: {problem}");
         }
@@ -751,6 +765,7 @@ impl Operandi {
                 .filter_map(|(n, l)| Some((self.layouts.find(n)?.name().to_owned(), *l)))
                 .collect();
             self.layouts.tab_order = state.tab_order.clone();
+            self.layouts.user_tabs = state.user_tabs.clone();
         }
         let Some(first) = self.layouts.list.first().map(|e| e.name().to_owned()) else {
             self.refresh_bindings();
@@ -841,7 +856,7 @@ impl Operandi {
     }
 
     /// At launch, once the view properties loaded: the old layout files'
-    /// migration, then every view on the new-view look (Quick).
+    /// migration, then every view on the new-view look (Performance).
     pub(super) fn finish_layouts_at_launch(&mut self, ctx: &Context) {
         self.finish_layout_migration(ctx);
         self.start_views_on_new_look();
@@ -981,6 +996,7 @@ impl Operandi {
             mru: l.mru.clone(),
             locks: l.locks.clone(),
             tab_order: l.tab_order.clone(),
+            user_tabs: l.user_tabs.clone(),
             mode_bar_top_default: true,
         })
         .unwrap_or_default();
@@ -1062,7 +1078,7 @@ impl Operandi {
     }
 
     pub(super) fn registry_slot(&self, group: &PanelGroup, kind: PanelKind) -> Slot {
-        let mut slot = Slot::new(&group.name(kind));
+        let mut slot = Slot::new(&group.saved_name(kind));
         if kind == PanelKind::Items && self.item_list.filter != ListFilter::default() {
             slot.settings = serde_json::json!({ "filter": self.item_list.filter });
         }
@@ -1075,7 +1091,7 @@ impl Operandi {
         let (set, tab, uv_tab) = self.toolbox_selection();
         let toolbox = ((set, tab, uv_tab) != self.layouts.toolbox_default).then(|| ToolboxState {
             set: set.label().into(),
-            tab: tab.label().into(),
+            tab: self.tab_key(tab),
             uv_tab,
         });
         let mut views = self.views.clone();

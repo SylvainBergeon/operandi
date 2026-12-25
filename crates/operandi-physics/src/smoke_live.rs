@@ -30,7 +30,8 @@ use crate::values::Values;
 pub(crate) struct Live {
     cloths: Vec<(ClothId, Vec<[u32; 3]>)>,
     bodies: Vec<(BodyId, RPose)>,
-    frame_seconds: f32,
+    /// The simulated seconds of the step being taken (`SmokeWorld::pace`).
+    pub(crate) frame_seconds: f32,
 }
 
 impl Live {
@@ -67,6 +68,8 @@ pub(crate) struct Cover {
     pub motion: Vec<Vec3>,
     /// The frame the source's own velocity is in.
     pub pose: RPose,
+    /// It reaches more voxels than any box may hold, so `cells` is empty.
+    pub too_wide: bool,
 }
 
 impl Cover {
@@ -75,6 +78,14 @@ impl Cover {
             cells: Vec::new(),
             motion: Vec::new(),
             pose: RPose::IDENTITY,
+            too_wide: false,
+        }
+    }
+
+    fn too_wide() -> Cover {
+        Cover {
+            too_wide: true,
+            ..Cover::none()
         }
     }
 }
@@ -87,10 +98,14 @@ pub(crate) fn cover(d: &Dims, s: &SmokeSource, live: &Live, at: &Moment) -> Cove
     match &s.from {
         None => {
             let pose = source_pose(s, at.frame, at.t);
+            let Some(cells) = covered(d, &s.shape, &pose) else {
+                return Cover::too_wide();
+            };
             Cover {
-                cells: covered(d, &s.shape, &pose),
+                cells,
                 motion: Vec::new(),
                 pose,
+                too_wide: false,
             }
         }
         Some(SmokeFrom::Body { body }) => body_cover(d, s, *body, live, at),
@@ -259,6 +274,7 @@ fn fullest(mut hits: Vec<(usize, f32, u32)>, moved: bool, motion: impl Fn(u32) -
         cells: hits.into_iter().map(|h| (h.0, h.1)).collect(),
         motion,
         pose: RPose::IDENTITY,
+        too_wide: false,
     }
 }
 
@@ -272,7 +288,9 @@ fn body_cover(d: &Dims, s: &SmokeSource, body: BodyId, live: &Live, at: &Moment)
     };
     let on_body = start.inverse() * rapier_pose(s.frame);
     let pose = blend_poses(before, now, at.t) * on_body;
-    let cells = covered(d, &s.shape, &pose);
+    let Some(cells) = covered(d, &s.shape, &pose) else {
+        return Cover::too_wide();
+    };
     let motion = if s.inherit > 0.0 {
         // A point of the body moves from its place in the frame before to
         // its place in this one over a frame.
@@ -295,5 +313,6 @@ fn body_cover(d: &Dims, s: &SmokeSource, body: BodyId, live: &Live, at: &Moment)
         cells,
         motion,
         pose,
+        too_wide: false,
     }
 }

@@ -10,6 +10,7 @@
 use glam::{DMat4, DVec3};
 use operandi_core::Result;
 
+pub mod bake;
 pub mod dicing;
 pub mod gi_rows;
 pub mod kit_outputs;
@@ -22,6 +23,7 @@ pub mod render_card;
 pub mod render_device;
 pub mod snapshot;
 mod surface_export;
+pub mod volumes;
 use operandi_core::camera_light::{
     AreaShape, LightFalloff, LightKind, LightSettings, LinkMode, Projection, ShadowType,
 };
@@ -37,6 +39,7 @@ pub use outputs::{
     output_passes, output_pictures, output_pictures_in, output_values, prepare_outputs,
     unshadowed_settings,
 };
+use std::collections::BTreeSet;
 
 /// One mesh ready for Cycles: points and triangles in the mesh's own
 /// space (placed by `transform`), all with one surface.
@@ -91,6 +94,9 @@ pub struct RenderMesh {
     /// Motion blur samples across the shutter (motion_samples.rs); empty
     /// without motion blur.
     pub motion: MeshMotion,
+    /// What a texture bake knows of the triangles (bake.rs); empty in any
+    /// other render. Cycles doesn't read it.
+    pub bake: bake::BakeFaces,
 }
 
 /// A mesh's places (and shapes) across an open shutter, for Cycles'
@@ -153,6 +159,17 @@ pub struct ShaderOp {
     /// pattern's parameters (see `pattern_params`).
     pub xform: [f32; 12],
 }
+/// An op with nothing set: a black constant.
+const BLANK_OP: ShaderOp = ShaderOp {
+    op: ShaderOp::CONST,
+    mode: 0,
+    a: -1,
+    b: -1,
+    fac: -1,
+    value: [0.; 3],
+    image: -1,
+    xform: [0.; 12],
+};
 impl ShaderOp {
     pub const CONST: u32 = 0;
     pub const IMAGE_COLOR: u32 = 1;
@@ -366,6 +383,36 @@ pub struct RenderGraph {
     pub free: Vec<(std::sync::Arc<operandi_core::node_view::NodeOut>, usize)>,
 }
 impl RenderGraph {
+    /// No nodes yet.
+    fn empty() -> Self {
+        RenderGraph {
+            graph: Default::default(),
+            drivers: Vec::new(),
+            mix: -1,
+            sockets: Vec::new(),
+            free: Vec::new(),
+        }
+    }
+    /// Adds `more`'s nodes after the ones here.
+    fn append(&mut self, more: operandi_core::node_graph::FlatGraph) {
+        let at = self.graph.nodes.len();
+        self.graph.nodes.extend(more.nodes);
+        self.graph.links.extend(more.links.into_iter().map(|mut l| {
+            l.from += at;
+            l.to += at;
+            l
+        }));
+    }
+    /// The number of output socket `name` in `sockets`.
+    fn socket(&mut self, name: &str) -> usize {
+        match self.sockets.iter().position(|s| s == name) {
+            Some(i) => i,
+            None => {
+                self.sockets.push(name.to_owned());
+                self.sockets.len() - 1
+            }
+        }
+    }
     /// Whether the graph moves the surface (its output's Displacement).
     pub fn displaces(&self) -> bool {
         self.graph.feeding("Displacement").is_some()
@@ -555,16 +602,16 @@ impl RenderShader {
             // Material's nodes follow them.
             match &mut out.node_graph {
                 Some(free) => {
-                    let at = free.graph.nodes.len();
-                    free.graph.nodes.extend(g.graph.nodes);
-                    free.graph
-                        .links
-                        .extend(g.graph.links.into_iter().map(|mut l| {
-                            l.from += at;
-                            l.to += at;
-                            l
-                        }));
-                    free.drivers = g.drivers;
+                    // Its drivers follow those the nodes here read.
+                    let first = free.drivers.len();
+                    let mut graph = g.graph;
+                    for (_, v) in graph.nodes.iter_mut().flat_map(|n| &mut n.values) {
+                        if let operandi_core::node_graph::FlatValue::Driven(k) = v {
+                            *k += first;
+                        }
+                    }
+                    free.append(graph);
+                    free.drivers.extend(g.drivers);
                     free.mix = g.mix;
                 }
                 None => out.node_graph = Some(g),
@@ -626,119 +673,86 @@ impl RenderShader {
             free: Vec::new(),
         })
     }
-    /// Flattens `e` (and what it reads) into `ops`; `raw` reads its images
-    /// as plain numbers.
-    fn emit(
+    /// The op reading free node output `n` (NE-03).
+    fn nodes_op(&mut self, n: &std::sync::Arc<operandi_core::node_view::NodeOut>) -> ShaderOp {
+        let g = self.node_graph.get_or_insert_with(RenderGraph::empty);
+        let start = match g.free.iter().find(|(x, _)| **x == **n) {
+            Some((_, at)) => *at,
+            None => {
+                let at = g.graph.nodes.len();
+                g.append(n.flat.clone());
+                g.free.push((n.clone(), at));
+                at
+            }
+        };
+        let socket = g.socket(&n.at.1);
+        ShaderOp {
+            op: ShaderOp::NODE,
+            a: (start + n.at.0) as i32,
+            image: socket as i32,
+            ..BLANK_OP
+        }
+    }
+    /// The op of the dots `field` around the point at op `point`. Their
+    /// nodes join the surface's node list too, fed by the point.
+    fn dots_op(&mut self, field: &operandi_core::dot_field::DotField, point: i32) -> ShaderOp {
+        let g = self.node_graph.get_or_insert_with(RenderGraph::empty);
+        g.drivers.push(point);
+        let nodes = field.cycles_nodes(g.drivers.len() - 1);
+        let (start, count) = (g.graph.nodes.len(), nodes.nodes.len());
+        g.append(nodes);
+        ShaderOp {
+            op: ShaderOp::NODE,
+            a: (start + count - 1) as i32,
+            image: g.socket("Value") as i32,
+            ..BLANK_OP
+        }
+    }
+    /// Where the image lookup `l` at op `vector` is in `images`, added at
+    /// its first read.
+    fn image_at(
+        &mut self,
+        l: &operandi_core::shader_eval::ImageLookup,
+        vector: i32,
+        raw: bool,
+        scene: &Scene,
+    ) -> i32 {
+        let path = scene
+            .images
+            .iter()
+            .find(|i| i.id == l.image)
+            .map_or(String::new(), |i| i.path.clone());
+        let filter = filter_code(l.filtering);
+        let extension = tile_code(l.extension);
+        let raw = u32::from(raw);
+        match (0..self.images.len()).position(|i| {
+            self.images[i] == path
+                && self.image_filters[i] == filter
+                && self.image_raw[i] == raw
+                && self.image_vectors[i] == vector
+                && self.image_extensions[i] == extension
+        }) {
+            Some(i) => i as i32,
+            None => {
+                self.images.push(path);
+                self.image_filters.push(filter);
+                self.image_raw.push(raw);
+                self.image_vectors.push(vector);
+                self.image_extensions.push(extension);
+                self.images.len() as i32 - 1
+            }
+        }
+    }
+    /// The op of an expression that says where a texture is looked up.
+    fn placement_op(
         &mut self,
         e: &Expr,
         raw: bool,
         scene: &Scene,
         seen: &mut Vec<(Expr, bool, i32)>,
-    ) -> i32 {
-        if let Some((_, _, i)) = seen.iter().find(|(x, r, _)| x == e && *r == raw) {
-            return *i;
-        }
-        let blank = ShaderOp {
-            op: ShaderOp::CONST,
-            mode: 0,
-            a: -1,
-            b: -1,
-            fac: -1,
-            value: [0.; 3],
-            image: -1,
-            xform: [0.; 12],
-        };
-        let op = match e {
-            Expr::Const(c) => ShaderOp {
-                value: c.map(|v| v as f32),
-                ..blank
-            },
-            // Graph layers render through their own node list (NM-30); a
-            // tree surface never holds these viewport sums. Their average
-            // if one ever arrives.
-            Expr::Func(_) => ShaderOp {
-                value: e.eval(&|_, _| [0.5; 4]).map(|v| v as f32),
-                ..blank
-            },
-            // A free node's output (NE-03): its Cycles nodes join the
-            // surface's node list once, and the op reads their output.
-            Expr::Nodes(n) => {
-                let g = self.node_graph.get_or_insert_with(|| RenderGraph {
-                    graph: Default::default(),
-                    drivers: Vec::new(),
-                    mix: -1,
-                    sockets: Vec::new(),
-                    free: Vec::new(),
-                });
-                let start = match g.free.iter().find(|(x, _)| **x == **n) {
-                    Some((_, at)) => *at,
-                    None => {
-                        let at = g.graph.nodes.len();
-                        g.graph.nodes.extend(n.flat.nodes.iter().cloned());
-                        g.graph
-                            .links
-                            .extend(n.flat.links.iter().cloned().map(|mut l| {
-                                l.from += at;
-                                l.to += at;
-                                l
-                            }));
-                        g.free.push((n.clone(), at));
-                        at
-                    }
-                };
-                let socket = match g.sockets.iter().position(|s| *s == n.at.1) {
-                    Some(i) => i,
-                    None => {
-                        g.sockets.push(n.at.1.clone());
-                        g.sockets.len() - 1
-                    }
-                };
-                ShaderOp {
-                    op: ShaderOp::NODE,
-                    a: (start + n.at.0) as i32,
-                    image: socket as i32,
-                    ..blank
-                }
-            }
-            Expr::ImageColor(l) | Expr::ImageAlpha(l) => {
-                let path = scene
-                    .images
-                    .iter()
-                    .find(|i| i.id == l.image)
-                    .map_or(String::new(), |i| i.path.clone());
-                let filter = filter_code(l.filtering);
-                // The vector comes first, so the image node (made at its
-                // first read) only reads earlier nodes.
-                let vector = self.emit(&l.vector, raw, scene, seen);
-                let extension = tile_code(l.extension);
-                let raw = u32::from(raw);
-                let image = match (0..self.images.len()).position(|i| {
-                    self.images[i] == path
-                        && self.image_filters[i] == filter
-                        && self.image_raw[i] == raw
-                        && self.image_vectors[i] == vector
-                        && self.image_extensions[i] == extension
-                }) {
-                    Some(i) => i,
-                    None => {
-                        self.images.push(path);
-                        self.image_filters.push(filter);
-                        self.image_raw.push(raw);
-                        self.image_vectors.push(vector);
-                        self.image_extensions.push(extension);
-                        self.images.len() - 1
-                    }
-                } as i32;
-                ShaderOp {
-                    op: if matches!(e, Expr::ImageColor(..)) {
-                        ShaderOp::IMAGE_COLOR
-                    } else {
-                        ShaderOp::IMAGE_ALPHA
-                    },
-                    image,
-                    ..blank
-                }
-            }
+    ) -> ShaderOp {
+        let blank = BLANK_OP;
+        match e {
             Expr::Locator(m) => ShaderOp {
                 op: ShaderOp::LOCATOR,
                 xform: m.map(|v| v as f32),
@@ -855,6 +869,156 @@ impl RenderShader {
                 a: self.emit(a, raw, scene, seen),
                 ..blank
             },
+            _ => unreachable!("emit sends placements only"),
+        }
+    }
+    /// Where the colour curve `stops` starts in `ramps`, added at its first
+    /// read, and its length.
+    fn ramp_at(&mut self, stops: &[[f64; 4]]) -> (usize, usize) {
+        let table: Vec<[f32; 4]> = stops.iter().map(|s| s.map(|v| v as f32)).collect();
+        // The colour and alpha reads of one curve share a table.
+        let start = self
+            .ramps
+            .windows(table.len().max(1))
+            .position(|w| w == table.as_slice())
+            .unwrap_or_else(|| {
+                self.ramps.extend(&table);
+                self.ramps.len() - table.len()
+            });
+        (start, table.len())
+    }
+    /// The op of an expression read off the surface or its surroundings, or
+    /// that shifts a colour's hue.
+    fn shading_op(
+        &mut self,
+        e: &Expr,
+        raw: bool,
+        scene: &Scene,
+        seen: &mut Vec<(Expr, bool, i32)>,
+    ) -> ShaderOp {
+        let blank = BLANK_OP;
+        match e {
+            Expr::Attribute { name, alpha } => {
+                let at = match self.attributes.iter().position(|a| a == name) {
+                    Some(i) => i,
+                    None => {
+                        self.attributes.push(name.clone());
+                        self.attributes.len() - 1
+                    }
+                };
+                ShaderOp {
+                    op: if *alpha {
+                        ShaderOp::ATTRIBUTE_ALPHA
+                    } else {
+                        ShaderOp::ATTRIBUTE_COLOR
+                    },
+                    image: at as i32,
+                    ..blank
+                }
+            }
+            Expr::Hsv {
+                of,
+                hue_scale,
+                hue_shift,
+                saturation_scale,
+            } => ShaderOp {
+                op: ShaderOp::HSV,
+                a: self.emit(of, raw, scene, seen),
+                value: [
+                    *hue_scale as f32,
+                    *hue_shift as f32,
+                    *saturation_scale as f32,
+                ],
+                ..blank
+            },
+            Expr::Occlusion {
+                rays,
+                distance,
+                same_surface,
+                inside,
+                toward,
+            } => ShaderOp {
+                op: ShaderOp::OCCLUSION,
+                mode: u32::from(*same_surface) | u32::from(*inside) << 1 | toward.code() << 2,
+                value: [*distance as f32, 0.0, 0.0],
+                image: (*rays).min(1024) as i32,
+                ..blank
+            },
+            Expr::Geometry(g) => ShaderOp {
+                op: ShaderOp::GEOMETRY,
+                mode: g.code(),
+                ..blank
+            },
+            Expr::LocatorIncidence(p) => ShaderOp {
+                op: ShaderOp::LOCATOR_INCIDENCE,
+                value: p.map(|v| v as f32),
+                ..blank
+            },
+            Expr::DistanceTo(p) => ShaderOp {
+                op: ShaderOp::DISTANCE,
+                value: p.map(|v| v as f32),
+                ..blank
+            },
+            _ => unreachable!("emit sends shading inputs only"),
+        }
+    }
+    /// Flattens `e` (and what it reads) into `ops`; `raw` reads its images
+    /// as plain numbers.
+    fn emit(
+        &mut self,
+        e: &Expr,
+        raw: bool,
+        scene: &Scene,
+        seen: &mut Vec<(Expr, bool, i32)>,
+    ) -> i32 {
+        if let Some((_, _, i)) = seen.iter().find(|(x, r, _)| x == e && *r == raw) {
+            return *i;
+        }
+        let blank = BLANK_OP;
+        let op = match e {
+            Expr::Const(c) => ShaderOp {
+                value: c.map(|v| v as f32),
+                ..blank
+            },
+            // Graph layers render through their own node list (NM-30); a
+            // tree surface never holds these viewport sums. Their average
+            // if one ever arrives.
+            Expr::Func(_) => ShaderOp {
+                value: e.eval(&|_, _| [0.5; 4]).map(|v| v as f32),
+                ..blank
+            },
+            // A free node's output (NE-03): its Cycles nodes join the
+            // surface's node list once, and the op reads their output.
+            Expr::Nodes(n) => self.nodes_op(n),
+            Expr::Dots { of, field } => {
+                let point = self.emit(of, raw, scene, seen);
+                self.dots_op(field, point)
+            }
+            Expr::ImageColor(l) | Expr::ImageAlpha(l) => {
+                // The vector comes first, so the image node (made at its
+                // first read) only reads earlier nodes.
+                let vector = self.emit(&l.vector, raw, scene, seen);
+                ShaderOp {
+                    op: if matches!(e, Expr::ImageColor(..)) {
+                        ShaderOp::IMAGE_COLOR
+                    } else {
+                        ShaderOp::IMAGE_ALPHA
+                    },
+                    image: self.image_at(l, vector, raw, scene),
+                    ..blank
+                }
+            }
+            Expr::Locator(_)
+            | Expr::Planar { .. }
+            | Expr::Wrap { .. }
+            | Expr::Probe { .. }
+            | Expr::Normal(_)
+            | Expr::FaceWeight { .. }
+            | Expr::Facing(..)
+            | Expr::Falloff { .. }
+            | Expr::MeshUv { .. }
+            | Expr::Tile(..)
+            | Expr::Inside(..) => self.placement_op(e, raw, scene, seen),
             Expr::Pattern(p) => {
                 let (mode, params) = pattern_params(&p.pattern, p.axis);
                 ShaderOp {
@@ -922,67 +1086,12 @@ impl RenderShader {
                 b: self.emit(b, raw, scene, seen),
                 ..blank
             },
-            Expr::Attribute { name, alpha } => {
-                let at = match self.attributes.iter().position(|a| a == name) {
-                    Some(i) => i,
-                    None => {
-                        self.attributes.push(name.clone());
-                        self.attributes.len() - 1
-                    }
-                };
-                ShaderOp {
-                    op: if *alpha {
-                        ShaderOp::ATTRIBUTE_ALPHA
-                    } else {
-                        ShaderOp::ATTRIBUTE_COLOR
-                    },
-                    image: at as i32,
-                    ..blank
-                }
-            }
-            Expr::Hsv {
-                of,
-                hue_scale,
-                hue_shift,
-                saturation_scale,
-            } => ShaderOp {
-                op: ShaderOp::HSV,
-                a: self.emit(of, raw, scene, seen),
-                value: [
-                    *hue_scale as f32,
-                    *hue_shift as f32,
-                    *saturation_scale as f32,
-                ],
-                ..blank
-            },
-            Expr::Occlusion {
-                rays,
-                distance,
-                same_surface,
-                inside,
-                toward,
-            } => ShaderOp {
-                op: ShaderOp::OCCLUSION,
-                mode: u32::from(*same_surface) | u32::from(*inside) << 1 | toward.code() << 2,
-                value: [*distance as f32, 0.0, 0.0],
-                image: (*rays).min(1024) as i32,
-                ..blank
-            },
-            Expr::Geometry(g) => ShaderOp {
-                op: ShaderOp::GEOMETRY,
-                mode: g.code(),
-                ..blank
-            },
-            Expr::LocatorIncidence(p) => ShaderOp {
-                op: ShaderOp::LOCATOR_INCIDENCE,
-                value: p.map(|v| v as f32),
-                ..blank
-            },
-            Expr::DistanceTo(p) => ShaderOp {
-                op: ShaderOp::DISTANCE,
-                value: p.map(|v| v as f32),
-                ..blank
-            },
+            Expr::Attribute { .. }
+            | Expr::Hsv { .. }
+            | Expr::Occlusion { .. }
+            | Expr::Geometry(_)
+            | Expr::LocatorIncidence(_)
+            | Expr::DistanceTo(_) => self.shading_op(e, raw, scene, seen),
             Expr::Ramp {
                 input,
                 lo,
@@ -991,23 +1100,14 @@ impl RenderShader {
                 alpha,
             } => {
                 let a = self.emit(input, raw, scene, seen);
-                let table: Vec<[f32; 4]> = stops.iter().map(|s| s.map(|v| v as f32)).collect();
-                // The colour and alpha reads of one curve share a table.
-                let start = self
-                    .ramps
-                    .windows(table.len().max(1))
-                    .position(|w| w == table.as_slice())
-                    .unwrap_or_else(|| {
-                        self.ramps.extend(&table);
-                        self.ramps.len() - table.len()
-                    });
+                let (start, len) = self.ramp_at(stops);
                 ShaderOp {
                     op: if *alpha {
                         ShaderOp::RAMP_ALPHA
                     } else {
                         ShaderOp::RAMP_COLOR
                     },
-                    mode: table.len() as u32,
+                    mode: len as u32,
                     a,
                     value: [*lo as f32, *hi as f32, 0.0],
                     image: start as i32,
@@ -1577,11 +1677,7 @@ pub fn link_sets(scene: &Scene) -> LinkSets {
 /// LM-01 / LM-04: the light material's Enable and Opacity scale the light
 /// (with one material, Opacity dims it; off is off).
 pub fn material_factor(light: &LightSettings) -> f64 {
-    if light.stored.material_enabled {
-        light.stored.opacity.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
+    light.material_factor()
 }
 
 /// Cycles Mix Color type (NodeMix) for a light blend mode.
@@ -2189,6 +2285,11 @@ pub struct Settings {
     /// CP-21..CP-25: motion blur through the render camera; `None` renders
     /// one instant (motion_samples.rs).
     pub motion: Option<CameraMotion>,
+    /// The pixels are points on one mesh instead of the camera's view: a
+    /// texture bake (bake.rs). `None` for every other render.
+    pub bake: Option<std::sync::Arc<bake::BakePoints>>,
+    /// Smoke and fire (physics stage 7; volumes.rs).
+    pub volumes: Vec<volumes::RenderVolume>,
 }
 
 /// Cycles' denoise settings: `DenoiserQuality`, `DenoiserPassMask` bits and
@@ -2671,6 +2772,8 @@ impl Settings {
             world_lightgroup: None,
             lamps_only: false,
             motion: None,
+            bake: None,
+            volumes: Vec::new(),
             denoise_options: DenoiseOptions::default(),
         }
     }
@@ -2703,6 +2806,25 @@ impl Settings {
         self.dome = scene_dome(scene);
         self.light_groups = scene_light_groups(scene);
         self
+    }
+
+    /// Adds the scene's smoke and fire: every shown VDB Volume at the
+    /// current frame (volumes.rs; physics stage 7). Reads each volume's
+    /// file, so a render does this once, not every live update. Returns
+    /// notes for the status line: volumes left out and why.
+    pub fn add_scene_volumes(&mut self, scene: &Scene) -> Vec<String> {
+        if !scene.items.iter().any(|i| i.volume.is_some()) {
+            return Vec::new();
+        }
+        if available() && !volumes_supported() {
+            return vec!["This Cycles build renders without VDB Volumes and smoke".into()];
+        }
+        let (volumes, failed) = volumes::scene_volumes(scene);
+        self.volumes = volumes;
+        failed
+            .into_iter()
+            .map(|e| format!("VDB Volume left out of the render: {e}"))
+            .collect()
     }
 
     /// Cycles takes the field of view across the image's shorter side.
@@ -3075,7 +3197,7 @@ pub fn scene_lights(scene: &Scene) -> Vec<SceneLight> {
 
 /// Mesh-light prototypes that render as a light, so their mesh doesn't
 /// also render as itself (LP-MS-01).
-pub fn mesh_light_prototypes(scene: &Scene) -> std::collections::BTreeSet<u64> {
+pub fn mesh_light_prototypes(scene: &Scene) -> BTreeSet<u64> {
     scene
         .items
         .iter()
@@ -3221,6 +3343,7 @@ pub fn light_meshes(scene: &Scene, render_level: bool) -> Result<Vec<RenderMesh>
                     light_set: 0,
                     light_membership: None,
                     attributes: Vec::new(),
+                    bake: Default::default(),
                     normals: Vec::new(),
                     transform: None,
                     name: item.name.clone(),
@@ -3256,7 +3379,7 @@ pub fn light_meshes(scene: &Scene, render_level: bool) -> Result<Vec<RenderMesh>
                     }
                     Some(scene.world_matrix(item.id)? * proto_world.inverse())
                 };
-                for mut mesh in scene_meshes_of(&only, render_level, false)? {
+                for mut mesh in scene_meshes_of(&only, render_level, false, None, None)? {
                     if let Some(m) = move_to {
                         let placed = mesh.transform.map_or(DMat4::IDENTITY, rows_matrix);
                         mesh.transform = Some(transform_rows(m * placed));
@@ -3370,21 +3493,47 @@ pub fn scene_meshes(scene: &Scene) -> Result<Vec<RenderMesh>> {
 /// (`render_level`) or their viewport level (the Preview below Final Render
 /// Quality).
 pub fn scene_meshes_at(scene: &Scene, render_level: bool) -> Result<Vec<RenderMesh>> {
-    scene_meshes_of(scene, render_level, true)
+    scene_meshes_of(scene, render_level, true, None, None)
+}
+
+/// [`scene_meshes`] with only the items in `only`: the meshes, hidden ones
+/// too, and the Replicators' copies (`Editor::evaluated_only` makes them).
+/// The lights stay: their glowing surfaces and volumes come from the scene
+/// as in any render.
+pub fn scene_meshes_only(scene: &Scene, only: &BTreeSet<u64>) -> Result<Vec<RenderMesh>> {
+    scene_meshes_of(scene, true, true, Some(only), None)
+}
+
+/// Whether a render shows `item`: by its eye, or with `only` when that
+/// names it or the Replicator it is a copy of.
+fn renders(scene: &Scene, item: &operandi_core::Item, only: Option<&BTreeSet<u64>>) -> bool {
+    let Some(only) = only else {
+        return scene.shows(item);
+    };
+    match operandi_core::replicator::copy_replicator(item.id) {
+        Some(replicator) => only.contains(&replicator) && scene.shows(item),
+        None => only.contains(&item.id),
+    }
 }
 
 /// `scene_meshes_at`; `with_lights` adds the glowing cylinder and mesh
-/// lights and leaves out the mesh lights' prototypes.
+/// lights and leaves out the mesh lights' prototypes. `only`: see
+/// [`renders`]. `bake` names the meshes and UV map a texture bake goes into
+/// (`RenderMesh::bake`).
 fn scene_meshes_of(
     scene: &Scene,
     render_level: bool,
     with_lights: bool,
+    only: Option<&BTreeSet<u64>>,
+    bake: Option<&bake::BakeSetup>,
 ) -> Result<Vec<RenderMesh>> {
     let mut out = Vec::new();
     let tree = scene.shading_tree();
     // Material-value outputs (material_values.rs), read once: the material
     // values go into every surface; dPdu/dPdv need the mesh's UVs.
-    let wanted_values = outputs::output_values(&tree.render_outputs());
+    let mut wanted_values = outputs::output_values(&tree.render_outputs());
+    // A texture bake's value takes the place of one of them.
+    wanted_values.extend(tree.baked_value().map(|b| b.place()));
     let material_values: Vec<MaterialValue> = wanted_values
         .iter()
         .copied()
@@ -3407,6 +3556,7 @@ fn scene_meshes_of(
         uv_tangents,
         uv_output,
         render_level,
+        bake,
     };
     let prototypes = if with_lights {
         mesh_light_prototypes(scene)
@@ -3429,7 +3579,7 @@ fn scene_meshes_of(
     for item in scene
         .items
         .iter()
-        .filter(|i| scene.shows(i) && i.is_mesh() && !prototypes.contains(&i.id))
+        .filter(|i| renders(scene, i, only) && i.is_mesh() && !prototypes.contains(&i.id))
     {
         // MU-41: a muscle stays out of renders unless its step says
         // Show in Renders.
@@ -3830,6 +3980,20 @@ pub fn has_optix() -> bool {
     }
 }
 
+/// Whether renders show smoke and fire (`Settings::volumes`): the Cycles
+/// library was built with OpenVDB and NanoVDB. False without Cycles or
+/// when the library is out of date.
+pub fn volumes_supported() -> bool {
+    #[cfg(feature = "cycles")]
+    {
+        ffi::check_abi().is_ok() && ffi::volumes_supported()
+    }
+    #[cfg(not(feature = "cycles"))]
+    {
+        false
+    }
+}
+
 /// Cycles' version, when it's included.
 pub fn cycles_version() -> Option<String> {
     #[cfg(feature = "cycles")]
@@ -4180,7 +4344,11 @@ mod abi {
     /// v46: OcSettings mist_start, mist_depth, mist_falloff (CP-37a..c).
     /// v47: OcGi and OcSettings.gi (Fast GI, Light Paths; CP-11..CP-15).
     /// v48: OcSettings bvh_spatial_splits, bvh_compact (CP-19, CP-20).
-    pub const OC_ABI_VERSION: u32 = 48;
+    /// v49: OC_VALUE_DRIVER_A .. OC_VALUE_DRIVER_D (#1192).
+    /// v50: OcBake and OcSettings.bake (texture bakes).
+    /// v51: OcVolume and OcSettings volumes / volume_count (smoke and fire
+    /// in renders, physics stage 7).
+    pub const OC_ABI_VERSION: u32 = 51;
 
     /// One shared struct: its name, its size here and its size in the library.
     pub struct StructSize {
@@ -4233,6 +4401,7 @@ mod ffi {
     pub(crate) mod live;
 
     use super::abi::{OC_ABI_VERSION, StructSize, mismatch};
+    use super::volumes::ffi::{OcVolume, VolumeNames, oc_volumes};
     use super::{Image, RenderControl, RenderMesh, Settings};
     use operandi_core::Result;
     use std::ffi::c_void;
@@ -4615,6 +4784,10 @@ mod ffi {
         /// Performance ▸ Acceleration (ABI 48): spatial splits, compact.
         bvh_spatial_splits: u32,
         bvh_compact: u32,
+        bake: crate::bake::ffi::OcBake,
+        /// Smoke and fire (ABI 51).
+        volumes: *const OcVolume,
+        volume_count: u32,
     }
 
     /// The last seven OcSettings fields, flat in C (seven `uint32_t`, so
@@ -4896,10 +5069,18 @@ mod ffi {
         fn oc_has_optix() -> u32;
         fn oc_abi_version() -> u32;
         fn oc_struct_size(which: u32) -> usize;
+        fn oc_volumes_supported() -> u32;
+    }
+
+    /// Whether the linked library renders volumes (built with OpenVDB and
+    /// NanoVDB).
+    pub fn volumes_supported() -> bool {
+        // SAFETY: takes nothing, returns a plain integer.
+        unsafe { oc_volumes_supported() != 0 }
     }
 
     /// The shared structs, in OC_STRUCT_* order (operandi_cycles.h).
-    const STRUCTS: [(&str, usize); 12] = [
+    const STRUCTS: [(&str, usize); 13] = [
         ("OcExpr", size_of::<OcExpr>()),
         ("OcSurface", size_of::<OcSurface>()),
         ("OcMesh", size_of::<OcMesh>()),
@@ -4912,6 +5093,7 @@ mod ffi {
         ("OcNode", size_of::<OcNode>()),
         ("OcNodeValue", size_of::<OcNodeValue>()),
         ("OcNodeLink", size_of::<OcNodeLink>()),
+        ("OcVolume", size_of::<OcVolume>()),
     ];
 
     /// [`super::abi`]'s check against the linked library, done once.
@@ -5477,6 +5659,7 @@ mod ffi {
         world_group: &'a Option<CString>,
         /// The camera at each shutter sample (`camera_motion_rows`).
         camera_motion: &'a [f32],
+        volumes: &'a [OcVolume],
     }
 
     /// The render settings as the C side reads them.
@@ -5494,6 +5677,7 @@ mod ffi {
             manifest_user,
             world_group,
             camera_motion,
+            volumes,
         } = parts;
         let ortho_half_short = crate::dicing::ortho_half_short(&s.view, s.width, s.height);
         let bounces = s.light_paths.bounce_limits(s.rays.depths);
@@ -5614,6 +5798,9 @@ mod ffi {
             gi: crate::gi_rows::ffi::OcGi::new(&s.rays.gi),
             bvh_spatial_splits: u32::from(s.bvh_spatial_splits),
             bvh_compact: u32::from(s.bvh_compact),
+            bake: crate::bake::ffi::OcBake::new(s.bake.as_deref()),
+            volumes: volumes.as_ptr(),
+            volume_count: volumes.len() as u32,
         }
     }
 
@@ -5689,6 +5876,12 @@ mod ffi {
         call: impl FnOnce(&[OcMesh], &mut OcSettings) -> R,
     ) -> Result<R> {
         check_abi()?;
+        if s.bake
+            .as_ref()
+            .is_some_and(|b| !b.fits(meshes, s.width, s.height))
+        {
+            return Err("The bake's points don't match its mesh or picture".into());
+        }
         let owned: Vec<Option<OwnedSurface>> = meshes
             .iter()
             .map(|m| m.shader.as_ref().map(OwnedSurface::of))
@@ -5744,6 +5937,8 @@ mod ffi {
         let env_paths = env_paths(s)?;
         let env_layers = env_layers(s, &env_paths);
         let environments = oc_environments(s, &env_layers);
+        let volume_names = VolumeNames::of(&s.volumes);
+        let volumes = oc_volumes(&s.volumes, &volume_names);
         let mut settings = oc_settings(
             s,
             SettingsParts {
@@ -5759,6 +5954,7 @@ mod ffi {
                 manifest_user: (&mut out.manifests as *mut Vec<(u32, String)>).cast(),
                 world_group: &world_group,
                 camera_motion: &camera_motion,
+                volumes: &volumes,
             },
         );
         Ok(call(&raw, &mut settings))
@@ -7186,6 +7382,7 @@ mod tests {
             width: 4,
             height: 4,
             colorspace: Default::default(),
+            sequence: None,
         });
         let tex = scene.shader_tree.add(NewLayer::ImageMap, Some(4)).unwrap();
         let mut t = scene.shader_tree.get(tex).unwrap().clone();
@@ -7492,6 +7689,11 @@ mod tests {
         }))
         .unwrap();
         set_projection(&mut e, locator, |l| l.axis = 2);
+        // New patterns start at a tenth of the model (MLF-Q05); the
+        // reference renders were made with the locator at 1 m, centred.
+        let item = e.scene.item_mut(locator).unwrap();
+        item.transform.translation = glam::DVec3::ZERO;
+        item.transform.scale = glam::DVec3::ONE;
         (e, layer)
     }
 
@@ -8893,6 +9095,7 @@ mod tests {
             width: 4,
             height: 4,
             colorspace: Default::default(),
+            sequence: None,
         });
         let tex = scene.shader_tree.add(NewLayer::ImageMap, Some(4)).unwrap();
         let mut t = scene.shader_tree.get(tex).unwrap().clone();
@@ -8993,6 +9196,7 @@ mod tests {
             width: 2,
             height: 2,
             colorspace: Default::default(),
+            sequence: None,
         });
         let tex = scene.shader_tree.add(NewLayer::ImageMap, Some(4)).unwrap();
         let mut settings = Settings::studio(32, 24, view());
@@ -9119,6 +9323,7 @@ mod tests {
                 width: 2,
                 height: 2,
                 colorspace: *colorspace,
+                sequence: None,
             });
             let tex = scene.shader_tree.add(NewLayer::ImageMap, Some(4)).unwrap();
             let mut t = scene.shader_tree.get(tex).unwrap().clone();
@@ -9358,6 +9563,7 @@ mod tests {
             width: 16,
             height: 1,
             colorspace: Default::default(),
+            sequence: None,
         });
         let mut base = bumped.shader_tree.get(4).unwrap().clone();
         if let NodeKind::Material(m) = &mut base.kind {
@@ -9497,6 +9703,7 @@ mod tests {
             width: 4,
             height: 4,
             colorspace: Default::default(),
+            sequence: None,
         });
         // Two layers read the same picture with different filtering.
         for (filter, effect) in [
@@ -9884,6 +10091,8 @@ mod instance_shading_tests;
 mod replica_render_tests;
 
 #[cfg(test)]
+mod snapshot_light_tests;
+#[cfg(test)]
 mod snapshot_tests;
 
 #[cfg(test)]
@@ -9903,6 +10112,8 @@ mod kit_renderer_hydra_tests;
 mod kit_renderer_partial_tests;
 
 #[cfg(all(test, feature = "cycles"))]
+mod stitch_holes_tests;
+#[cfg(all(test, feature = "cycles"))]
 mod tile_outline_tests;
 
 #[cfg(all(test, unix))]
@@ -9910,3 +10121,6 @@ mod kit_renderer_tests;
 
 #[cfg(test)]
 mod live_hydra_tests;
+
+#[cfg(test)]
+mod volume_render_tests;

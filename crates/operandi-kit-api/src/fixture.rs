@@ -67,6 +67,14 @@ pub enum Target {
 pub enum EvaluationKind {
     MeshPositions,
     ChannelDriver,
+    /// A kit item's viewport drawing. The reply is [`Reply::Drawn`].
+    ItemDraw,
+    /// A Mesh Stack step that returns a whole mesh. The packets both ways
+    /// are [`crate::mesh_packet`]s.
+    Mesh,
+    /// A press, drag or key for an event tool. Everything is in the packets,
+    /// both ways ([`crate::tool_event::pack`]).
+    ToolEvent,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,6 +91,12 @@ pub enum Reply {
     Evaluated {
         basis: SnapshotBasis,
         values: Vec<Value>,
+    },
+    /// The reply to an [`EvaluationKind::ItemDraw`] request: the item's
+    /// whole drawing. The host validates it before drawing any of it.
+    Drawn {
+        basis: SnapshotBasis,
+        draw: Vec<DrawPrimitive>,
     },
     Echo {
         value: Request,

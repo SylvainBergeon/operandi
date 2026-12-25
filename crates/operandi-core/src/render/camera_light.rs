@@ -1038,6 +1038,16 @@ impl LightSettings {
 impl LightSettings {
     /// Whether the light takes part in a render, given its item's
     /// visibility: Render Off never does, Default follows visibility.
+    /// How much the light material lets through: its Opacity when
+    /// Enable is on, else nothing (renders scale the light by it).
+    pub fn material_factor(&self) -> f64 {
+        if self.stored.material_enabled {
+            self.stored.opacity.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
     pub fn renders(&self, item_visible: bool) -> bool {
         match self.render {
             LightRender::Off => false,
@@ -1822,33 +1832,10 @@ impl Scene {
             name,
             visible: true,
             transform,
-            transform_stack: None,
             mesh: crate::Mesh::default().into(),
-            parent: None,
-            source_id: None,
-            source_display_name: None,
-            subdivision: None,
-            backdrop: None,
             camera,
             light,
-            texture: None,
-            locator: None,
-            environment: None,
-            common: Default::default(),
-            elements: Default::default(),
-            hides_children: false,
-            mesh_stack: None,
-            kit: None,
-            volume: None,
-            splats: None,
-            instance_of: None,
-            replicator: None,
-            falloff: None,
-            multires: None,
-            usd_origin: None,
-            reference: None,
-            generator: None,
-            push_apart: None,
+            ..Default::default()
         }));
         Ok(id)
     }

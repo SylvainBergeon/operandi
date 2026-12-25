@@ -848,6 +848,11 @@ fn paint_status(ui: &Ui, at: Pos2, status: Option<ChannelStatus>) {
 /// rows with no left label (checkboxes, buttons; UIC-115/116).
 pub(crate) fn frame(ui: &mut Ui, label: Option<&str>, tooltip: &str) -> (RowRects, Response) {
     let status = take_status();
+    if super::captions::on() {
+        let rects = super::captions::frame(ui, label.unwrap_or_default());
+        let id = ui.unique_id().with("captioned");
+        return (rects, ui.interact(rects.label, id, Sense::hover()));
+    }
     let width = label.map_or(0., |l| widgets::text_width(ui, l).ceil());
     // #611: a vector's first row keeps its axis letter beside its field.
     let head = label
@@ -1363,9 +1368,22 @@ pub(crate) fn text_d(
     default: &str,
     tip: &str,
 ) -> Response {
+    text_pick_d(ui, label, value, default, Vec::new(), tip)
+}
+
+/// A text row like [`text_d`] with a list of existing `names` to pick
+/// from beside the field (UIC-91).
+pub(crate) fn text_pick_d(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut String,
+    default: &str,
+    names: Vec<String>,
+    tip: &str,
+) -> Response {
     status(value != default);
     let (rects, _) = frame(ui, Some(label), tip);
-    let row = Row::text(label, label, default).tip(tip);
+    let row = Row::text(label, label, default).suggestions(names).tip(tip);
     let mut v = Value::Text(value.clone());
     let mut response = field(ui, rects.field, &row, &mut v, false);
     if let Value::Text(t) = v

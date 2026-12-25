@@ -21,6 +21,8 @@ operandi-mcp = { path = "../operandi-mcp" }
 # File > Render Viewport (Cycles); links Cycles only with the `cycles` feature.
 operandi-cycles = { path = "../operandi-cycles" }
 operandi-kit-worker = { path = "../operandi-kit-worker" }
+# Kits in their own processes: starting, watching and calling them.
+operandi-kit-host = { path = "../operandi-kit-host" }
 # Python scripting; embeds CPython only with the `python` feature (on by default).
 operandi-python = { path = "../operandi-python" }
 # File > Export ▸ USD; links OpenUSD only with the `usd` feature. Import
@@ -49,7 +51,7 @@ half = "=2.7.1"
 # Viewport colour management (gpu/view_colour.rs): a pure-Rust OpenColorIO.
 ocio = "=0.3.1"
 # Labels on the icon studio's contact sheet; already locked through egui.
-ab_glyph = "=0.2.32"
+ab_glyph = "=0.2.33"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "exr", "tiff", "hdr", "bmp", "tga"] }
 # OpenEXR multilayer render saves (Cryptomatte); the version `image` uses.
 exr = { version = "=1.74.3", default-features = false }
