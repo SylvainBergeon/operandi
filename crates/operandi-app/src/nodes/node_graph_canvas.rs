@@ -7,16 +7,17 @@
 use crate::node_canvas::canvas::{CanvasInput, show_fitting};
 use crate::node_canvas::events::CanvasEvent;
 use crate::node_canvas::model::{
-    BoxId, CanvasBox, CanvasModel, Interaction, Port, PortDrag, PortRef, Side, Wire,
+    BoxId, BoxLook, CanvasBox, CanvasModel, Interaction, Port, PortDrag, PortRef, Side, Wire,
 };
 use crate::node_canvas::nav::SimpleNav;
 use crate::node_canvas::port_icons;
+use crate::node_canvas::schematic_look;
 use crate::node_canvas::style::{
     CanvasStyle, HeaderCorners, PanAnchor, SmallText, TextSize, WireWidth,
 };
 use crate::node_canvas::view::CanvasView;
 use crate::node_material_ui::{GraphWindow, layout};
-use crate::nodes::material_look;
+use crate::nodes::{material_look, node_graph_scope};
 use crate::theme;
 use eframe::egui::{Pos2, Rect, Ui};
 use operandi_core::node_graph::{GraphNode, StoredGraph};
@@ -53,7 +54,9 @@ const LABEL: TextSize = TextSize {
 /// The read-only graph view: boxes, socket rows and links; drag to pan,
 /// scroll or pinch to zoom, click a node to select it.
 pub(crate) fn graph_canvas(ui: &mut Ui, g: &StoredGraph, w: &mut GraphWindow) {
-    let model = graph_model(g, w.selected);
+    // Groups open on a graph level only, not on a Material Group "As
+    // rendered" (NG-311a).
+    let model = graph_model(g, w.selected, w.group.is_none());
     let style = graph_style();
     // `zoom` 0 means "not framed yet" (opening another graph resets it).
     let mut view = CanvasView {
@@ -75,8 +78,11 @@ pub(crate) fn graph_canvas(ui: &mut Ui, g: &StoredGraph, w: &mut GraphWindow) {
     w.pan = view.pan;
     w.zoom = view.zoom;
     for event in out.events {
-        if let CanvasEvent::Clicked(hits) = event {
-            w.selected = hits.node.and_then(|id| node_index(&id));
+        match event {
+            CanvasEvent::Clicked(hits) => w.selected = hits.node.and_then(|id| node_index(&id)),
+            // Reported only for a box that opens a group (NG-153).
+            CanvasEvent::OpenLevel(id) => w.open = node_index(&id),
+            _ => {}
         }
     }
 }
@@ -99,8 +105,9 @@ fn node_index(id: &BoxId) -> Option<usize> {
 
 /// The graph as the canvas shows it: a box per node where `layout` puts
 /// it, in the material's order (a later node is drawn over an earlier
-/// one), and a wire per link whose ends exist.
-pub(crate) fn graph_model(g: &StoredGraph, selected: Option<usize>) -> CanvasModel {
+/// one), and a wire per link whose ends exist. With `groups`, a group's
+/// card has its go-in mark (NG-311a).
+pub(crate) fn graph_model(g: &StoredGraph, selected: Option<usize>, groups: bool) -> CanvasModel {
     let places = layout(g);
     let boxes = g
         .material
@@ -108,7 +115,10 @@ pub(crate) fn graph_model(g: &StoredGraph, selected: Option<usize>) -> CanvasMod
         .iter()
         .zip(&places)
         .enumerate()
-        .map(|(i, (n, at))| graph_box(g, i, n, *at, selected == Some(i)))
+        .map(|(i, (n, at))| {
+            let group = groups && node_graph_scope::is_group(g, n);
+            graph_box(g, i, n, *at, selected == Some(i), group)
+        })
         .collect();
     CanvasModel {
         interaction: Interaction::ReadOnly,
@@ -121,10 +131,31 @@ pub(crate) fn graph_model(g: &StoredGraph, selected: Option<usize>) -> CanvasMod
     }
 }
 
-fn graph_box(g: &StoredGraph, i: usize, n: &GraphNode, at: Pos2, selected: bool) -> CanvasBox {
-    // A MaterialX node renders through the MaterialX translation.
-    let supported = operandi_core::node_graph::is_supported(&n.idname)
+fn graph_box(
+    g: &StoredGraph,
+    i: usize,
+    n: &GraphNode,
+    at: Pos2,
+    selected: bool,
+    group: bool,
+) -> CanvasBox {
+    // A MaterialX node renders through the MaterialX translation; a
+    // folded nodegraph renders through its nodes.
+    let supported = group
+        || operandi_core::node_graph::is_supported(&n.idname)
         || operandi_core::materialx::view::category(&n.idname).is_some();
+    let card = material_look::node_look(theme::text(), material_look::graph_family(supported), 1.);
+    // A group is drawn like a closed rig group (NG-311a): ▸ before its
+    // name, the double contour, the go-in mark.
+    let look = if group {
+        BoxLook {
+            lead: Some('▸'),
+            contour: Some(schematic_look::STACK_CONTOUR),
+            ..card
+        }
+    } else {
+        card
+    };
     let ins = sockets_in(n, g);
     let outs = sockets_out(n, g);
     let rows = ins.len().max(outs.len()).max(1);
@@ -143,10 +174,10 @@ fn graph_box(g: &StoredGraph, i: usize, n: &GraphNode, at: Pos2, selected: bool)
         header_h: HEADER_H,
         // The card look (plan 3.5, NG-90b): a red stripe on a node the
         // graph can't render.
-        look: material_look::node_look(theme::text(), material_look::graph_family(supported), 1.),
+        look,
         selected,
         movable: false,
-        opens: false,
+        opens: group,
     }
 }
 
