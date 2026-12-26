@@ -207,8 +207,7 @@ impl Operandi {
         }
         // Picked only on the second press, so an ordinary click on a big
         // mesh still costs one pick.
-        let how = ClickHow::from_keys(mods.shift, false);
-        let Some(&(item, Component::Edge(a, b))) = self.click_hits(pos, r, how).first() else {
+        let Some(&(item, Component::Edge(a, b))) = self.click_hits(pos, r).first() else {
             return None;
         };
         let selection = &self.editor.scene.selection;
@@ -372,7 +371,7 @@ impl Operandi {
         let how = ClickHow::from_keys(mods.shift, mods.ctrl);
         let picked = match copy_hit {
             Some((rep, _)) => vec![(rep, Component::Item)],
-            None => self.click_hits(p, r, how),
+            None => self.click_hits(p, r),
         };
         let hit = picked
             .first()
@@ -393,11 +392,15 @@ impl Operandi {
         }) {
             return hit.is_some();
         }
-        // A Wireframe click takes every point in reach (WFP-03).
+        // A Wireframe click acts on every point in reach (WFP-03, 40).
+        let how_others = match how {
+            ClickHow::Remove => ClickHow::Remove,
+            ClickHow::Replace | ClickHow::Add => ClickHow::Add,
+        };
         for &other in picked.iter().skip(1) {
             self.click_select(Click {
                 hit: Some(other),
-                how: ClickHow::Add,
+                how: how_others,
                 over_skipped_mesh: false,
             });
         }

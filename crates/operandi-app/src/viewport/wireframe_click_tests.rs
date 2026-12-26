@@ -120,11 +120,39 @@ fn solid_views_still_pick_only_what_shows() {
     }
 }
 
-/// Not measured yet, so today's behaviour stays
-/// (docs/questions/wireframe-clicks.md).
+/// WFP-40: the maintainer's hand check on a cube, near and far together.
 #[test]
-fn shift_and_ctrl_clicks_and_polygons_keep_the_visible_pick() {
-    let (mut a, ctx) = squares(Mode::Vertex, Style::Wireframe, 30.);
+fn shift_adds_and_ctrl_removes_every_point_a_click_takes() {
+    let (mut a, ctx) = squares(Mode::Vertex, Style::Wireframe, 0.);
+    let (left, right) = (spot(&a, -1., -1., 0.), spot(&a, 1., -1., 0.));
+    click_with(&mut a, &ctx, left, Modifiers::NONE);
+    assert_eq!(points(&a), [0, 4]);
+    let steps = a.editor.history.undo.len();
+    click_with(&mut a, &ctx, right, Modifiers::SHIFT);
+    assert_eq!(points(&a), [0, 1, 4, 5]);
+    assert_eq!(a.editor.history.undo.len(), steps + 1);
+    click_with(&mut a, &ctx, left, Modifiers::CTRL);
+    assert_eq!(points(&a), [1, 5]);
+    assert_eq!(a.editor.history.undo.len(), steps + 2);
+    a.run(Command::Undo);
+    assert_eq!(points(&a), [0, 1, 4, 5]);
+}
+
+/// WFP-41 (our own rule): edges follow the plain click too.
+#[test]
+fn shift_adds_and_ctrl_removes_the_closest_edge_near_or_far() {
+    let (mut a, ctx) = squares(Mode::Edge, Style::Wireframe, 10.);
+    let (near, far) = (spot(&a, -1., 0., 0.), spot(&a, -1., 0., 10.));
+    click_with(&mut a, &ctx, near, Modifiers::NONE);
+    click_with(&mut a, &ctx, far, Modifiers::SHIFT);
+    assert_eq!(edges(&a), [(0, 3), (4, 7)]);
+    click_with(&mut a, &ctx, far, Modifiers::CTRL);
+    assert_eq!(edges(&a), [(0, 3)]);
+}
+
+#[test]
+fn shift_clicks_in_solid_views_and_polygon_clicks_pick_what_shows() {
+    let (mut a, ctx) = squares(Mode::Vertex, Style::Shaded, 30.);
     let hidden = spot(&a, -1., -1., 30.);
     click_with(&mut a, &ctx, hidden, Modifiers::SHIFT);
     assert!(points(&a).is_empty());
@@ -132,6 +160,21 @@ fn shift_and_ctrl_clicks_and_polygons_keep_the_visible_pick() {
     let middle = spot(&a, 0., 0., 0.);
     click_with(&mut a, &ctx, middle, Modifiers::NONE);
     assert_eq!(a.editor.scene.selection.faces.to_vec(), [0]);
+}
+
+/// The path runs between the last two picks, so a click there must not
+/// add a far point after the one that was clicked (WFP-Q07).
+#[test]
+fn shortest_path_mode_runs_between_the_clicked_points() {
+    let (mut a, ctx) = squares(Mode::Vertex, Style::Wireframe, 0.);
+    a.selection_preferences.shortest_path_mode = true;
+    let (from, to) = (spot(&a, -1., -1., 0.), spot(&a, 1., 1., 0.));
+    click_with(&mut a, &ctx, from, Modifiers::NONE);
+    assert_eq!(points(&a), [0]);
+    click_with(&mut a, &ctx, to, Modifiers::SHIFT);
+    let picked = points(&a);
+    assert_eq!(picked.len(), 3, "{picked:?}");
+    assert!(picked.contains(&2) && picked.iter().all(|&v| v < FAR));
 }
 
 #[test]
@@ -176,7 +219,7 @@ fn the_highlight_shows_what_the_click_takes() {
                 let (a, _) = squares(mode, style, 10.);
                 let (p, r) = (spot(&a, -1., y, right), a.viewport_rect);
                 let lit = a.rollover_hits(p, r, &a.pick_surface());
-                let taken = a.click_hits(p, r, ClickHow::Replace);
+                let taken = a.click_hits(p, r);
                 assert_eq!(lit, taken, "{mode:?} {style:?} {right} px");
             }
         }
