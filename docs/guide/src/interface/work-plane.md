@@ -10,7 +10,8 @@ want to build on a wall, a roof or any slanted polygon.
 - **Automatic** is how it starts. The plane turns to the side that faces
   your view most: the ground when you look down, an upright plane when you
   look from the side. The **Work Plane** button in the
-  [Mode bar](window.md) is grey.
+  [Mode bar](window.md) is grey. If you can't see the button, the window is
+  narrow: click **»** at the end of the bar.
 - **Fixed** means it stays where you put it while you orbit. The button is
   lit and the plane shows its own grid. A fixed plane is saved with the
   scene.
