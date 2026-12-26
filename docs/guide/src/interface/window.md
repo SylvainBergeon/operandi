@@ -171,7 +171,7 @@ report a problem.
     | End | Reset to Automatic. |
     | Page Up / Page Down | Walk out / in by one grid step along the plane's normal. |
     | Shift+Page Up / Shift+Page Down | Rotate 90° about the plane's X / Z axis. |
-    | Alt+O | Move the centre to the surface under the pointer and keep the orientation. |
+    | Alt+O | Put an untilted plane, facing the axis nearest your view, at the depth of the surface under the pointer. |
 
     New shapes and **Create** points lie along the work plane once you fix
     it, moved or tilted: **Position**, size and **Axis** count along the
