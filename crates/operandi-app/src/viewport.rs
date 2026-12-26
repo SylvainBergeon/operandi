@@ -129,6 +129,9 @@ pub(crate) mod twist_bevel_handles;
 pub(crate) mod vertex_slide_drag;
 #[cfg(test)]
 pub(crate) mod vertex_slide_drag_tests;
+mod wireframe_click;
+#[cfg(test)]
+mod wireframe_click_tests;
 #[cfg(test)]
 pub(crate) mod work_plane_tests;
 
