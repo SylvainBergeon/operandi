@@ -253,6 +253,9 @@ pub struct TweakOptions {
     pub range: f64,
     pub connect: TweakConnect,
     pub shape: crate::FalloffShape,
+    /// Grab in a Wireframe view as if it were solid (EMV-01..07). Off, the
+    /// far side can be grabbed there.
+    pub always_raycast: bool,
 }
 impl Default for TweakOptions {
     fn default() -> Self {
@@ -261,6 +264,7 @@ impl Default for TweakOptions {
             range: 0.,
             connect: TweakConnect::Ignore,
             shape: crate::FalloffShape::Linear,
+            always_raycast: true,
         }
     }
 }

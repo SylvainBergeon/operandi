@@ -16,7 +16,7 @@ pub(crate) struct TweakPick {
 
 /// The last hover pick and what it depended on.
 pub(crate) struct HoverCache {
-    key: (Pos2, Rect, [f64; 7], u8, glam::DMat4, TweakMode),
+    key: (Pos2, Rect, [f64; 7], u8, glam::DMat4, TweakMode, bool),
     mesh: operandi_core::Shared<operandi_core::Mesh>,
     /// Any edit (of any active mesh) changes the pick.
     revision: u64,
@@ -26,10 +26,40 @@ pub(crate) struct HoverCache {
 
 fn component(element: TweakElement) -> Component {
     match element {
-        TweakElement::Vertex(v) => Component::Vertex(v),
-        TweakElement::Edge(a, b) => Component::Edge(a.min(b), a.max(b)),
+        TweakElement::Vertex(v) | TweakElement::PolygonsAtVertex(v) => Component::Vertex(v),
+        TweakElement::Edge(a, b) | TweakElement::PolygonsAtEdge(a, b) => {
+            Component::Edge(a.min(b), a.max(b))
+        }
         TweakElement::Polygon(f) => Component::Polygon(f),
     }
+}
+
+/// `counterpart` (an element's mirror) grabbed the way `element` is.
+fn like(element: TweakElement, counterpart: Component) -> Option<TweakElement> {
+    let polygons = matches!(
+        element,
+        TweakElement::PolygonsAtVertex(_) | TweakElement::PolygonsAtEdge(..)
+    );
+    Some(match counterpart {
+        Component::Vertex(v) if polygons => TweakElement::PolygonsAtVertex(v),
+        Component::Vertex(v) => TweakElement::Vertex(v),
+        Component::Edge(a, b) if polygons => TweakElement::PolygonsAtEdge(a, b),
+        Component::Edge(a, b) => TweakElement::Edge(a, b),
+        Component::Polygon(f) => TweakElement::Polygon(f),
+        Component::Item => return None,
+    })
+}
+
+/// Where and how an element is looked for under the pointer.
+struct ElementSearch<'a> {
+    mode: TweakMode,
+    /// The meshes whose elements can be grabbed.
+    ids: &'a [u64],
+    /// The items picking sees and that can hide an element (empty: every
+    /// item).
+    only: &'a [u64],
+    /// Always Raycast off in a Wireframe view (EMV-05..07).
+    through: bool,
 }
 
 /// How fast a right-drag resizes Range: pixels of sphere radius on screen
@@ -67,6 +97,7 @@ impl Operandi {
             c.view as u8,
             matrix,
             self.tweak_options().mode,
+            self.tweak_reaches_through(),
         );
         let mut cache = self.tweak_hover_cache.borrow_mut();
         if let Some(hit) = cache.as_ref().filter(|h| {
@@ -82,12 +113,7 @@ impl Operandi {
                 .editor
                 .scene
                 .symmetric_counterpart(pick.grab.item, component(pick.grab.element), symmetry)
-                .and_then(|c| match c {
-                    Component::Vertex(v) => Some(TweakElement::Vertex(v)),
-                    Component::Edge(a, b) => Some(TweakElement::Edge(a, b)),
-                    Component::Polygon(f) => Some(TweakElement::Polygon(f)),
-                    Component::Item => None,
-                })
+                .and_then(|c| like(pick.grab.element, c))
                 .filter(|&m| m != pick.grab.element);
             (pick, mirror)
         });
@@ -116,9 +142,28 @@ impl Operandi {
                     range: e.range,
                     connect: e.connect,
                     shape: e.shape,
+                    ..Default::default()
                 })
             })
             .unwrap_or_default()
+    }
+
+    /// Whether Element Move itself is live, not Topology Pen, which drags
+    /// with the same tool.
+    fn element_move_live(&self) -> bool {
+        let live = self.editor.session.live.as_ref();
+        live.is_some_and(|l| l.tool == Tool::Tweak) && !self.topology_pen_open()
+    }
+
+    /// Whether a press can grab the far side: Element Move with Always
+    /// Raycast off, in a Wireframe view (EMV-03/05). The Center modes keep
+    /// the visible pick until they are measured (EMV-Q02).
+    fn tweak_reaches_through(&self) -> bool {
+        let options = self.tweak_options();
+        self.element_move_live()
+            && !options.always_raycast
+            && !options.mode.centered()
+            && self.wireframe_view()
     }
 
     /// TWK-03/04 picking on the active mesh, limited to the element types
@@ -160,7 +205,19 @@ impl Operandi {
         if ids.is_empty() {
             ids.extend(scene.active().filter(|i| scene.shows(i)).map(|i| i.id));
         }
-        self.element_pick_among(p, r, mode, &ids, &self.pick_only())
+        // EMV-09: a mesh that isn't active never blocks Element Move.
+        let only = if self.element_move_live() {
+            ids.clone()
+        } else {
+            self.pick_only()
+        };
+        let search = ElementSearch {
+            mode,
+            ids: &ids,
+            only: &only,
+            through: self.tweak_reaches_through(),
+        };
+        self.element_pick_among(p, r, &search)
     }
 
     /// C-ELEM's pick: the polygon, edge or point under the pointer on the
@@ -174,96 +231,57 @@ impl Operandi {
         if ids.is_empty() {
             ids.extend(scene.active().filter(|i| scene.shows(i)).map(|i| i.id));
         }
-        self.element_pick_among(p, r, TweakMode::AutoCenter, &ids, &[])
+        let search = ElementSearch {
+            mode: TweakMode::AutoCenter,
+            ids: &ids,
+            only: &[],
+            through: false,
+        };
+        self.element_pick_among(p, r, &search)
     }
 
-    /// The element under the pointer among the meshes `ids`: a point or an
-    /// edge within reach first, else the polygon. `only` names the items
-    /// picking sees and that can hide an element (empty: every item).
+    /// The element under the pointer: a point or an edge within reach
+    /// first, else the polygon.
     fn element_pick_among(
         &self,
         p: Pos2,
         r: Rect,
-        mode: TweakMode,
-        ids: &[u64],
-        only: &[u64],
+        search: &ElementSearch<'_>,
     ) -> Option<TweakPick> {
-        let scene = &self.editor.scene;
+        let ElementSearch { mode, only, .. } = *search;
         let surface = self.pick_surface();
-        let projector = self.camera.projector(r);
-        let reach = Rect::from_center_size(p, Vec2::splat(self.pick_radius() * 2.));
-        // Points and edges where they show: on a smooth surface, not its
-        // cage, as selection picks them (`item_pick_candidates`).
-        let mut points = PickCandidates::default();
-        let everywhere = |_: Pos2| true;
-        let mut meshes = Vec::new();
-        for &id in ids {
-            let Some(item) = self.grabbed_item(id) else {
-                continue;
-            };
-            let Ok(matrix) = scene.world_matrix(id) else {
-                continue;
-            };
-            for (wanted, kind) in [
-                (mode.grabs_vertices(), Mode::Vertex),
-                (mode.grabs_edges(), Mode::Edge),
-            ] {
-                if wanted {
-                    self.item_pick_candidates(
-                        item,
-                        matrix,
-                        kind,
-                        reach,
-                        &everywhere,
-                        &projector,
-                        &mut points,
-                    );
-                }
-            }
-            meshes.push(id);
-        }
+        let wires = self.element_candidates(p, r, search);
         // Points and edges weighed together: Point Selection Priority
         // decides how much nearer an edge must be to beat a point.
-        let hit = self.pick_among_items(p, r, &surface, &points, only);
-        if let Some((id, Component::Vertex(v))) = hit {
-            let &(_, _, _, at) = points.points.iter().find(|c| c.0 == id && c.1 == v)?;
-            return Some(TweakPick {
-                grab: TweakGrab {
-                    item: id,
-                    element: TweakElement::Vertex(v),
-                },
-                at,
-            });
+        let visible = self.pick_among_items(p, r, &surface, &wires, only);
+        if search.through {
+            // What to grab with a near and a far element both in reach isn't
+            // measured (EMV-Q01): the visible one, as with the box on.
+            let hit = visible.or_else(|| self.nearest_candidate(p, &wires, |_| true));
+            let mut pick = self.pick_on_wire(p, &wires, hit?)?;
+            if mode == TweakMode::Polygon {
+                pick.grab.element = match pick.grab.element {
+                    TweakElement::Vertex(v) => TweakElement::PolygonsAtVertex(v),
+                    TweakElement::Edge(a, b) => TweakElement::PolygonsAtEdge(a, b),
+                    other => other,
+                };
+                // A loose point or edge has no polygon to grab.
+                let item = self.grabbed_item(pick.grab.item)?;
+                if pick.grab.element.polygons(&item.mesh).is_empty() {
+                    return None;
+                }
+            }
+            return Some(pick);
         }
-        if let Some((id, Component::Edge(a, b))) = hit {
-            // The grab point on the nearest drawn piece of the edge (a
-            // smooth surface traces each cage edge in several pieces).
-            let (_, [(qa, za), (qb, zb)], [wa, wb]) = points
-                .edges
-                .iter()
-                .filter(|c| c.0 == id && c.1 == a && c.2 == b)
-                .map(|c| {
-                    let [(qa, _), (qb, _)] = c.3;
-                    (input::segment_distance(p, qa, qb), c.3, c.4)
-                })
-                .min_by(|x, y| x.0.total_cmp(&y.0))?;
-            let d = qb - qa;
-            let t = ((p - qa).dot(d) / d.length_sq().max(1e-8)).clamp(0., 1.);
-            let t = picking::span_world_parameter(&self.camera, t, za, zb);
-            return Some(TweakPick {
-                grab: TweakGrab {
-                    item: id,
-                    element: TweakElement::Edge(a, b),
-                },
-                at: wa.lerp(wb, t),
-            });
+        if let Some(hit) = visible {
+            return self.pick_on_wire(p, &wires, hit);
         }
         if !mode.grabs_polygons() {
             return None;
         }
         let (hit_item, face, depth) =
             surface.pick_in(&self.camera, p, r, crate::picking::limit(only))?;
-        if !meshes.contains(&hit_item) {
+        if !search.ids.contains(&hit_item) {
             return None;
         }
         let item = self.grabbed_item(hit_item)?;
@@ -277,6 +295,80 @@ impl Operandi {
                 element: TweakElement::Polygon(face),
             },
             at: origin + direction * depth,
+        })
+    }
+
+    /// The points and edges within reach that `search` can grab, or whose
+    /// polygons it can (EMV-07), near and far.
+    fn element_candidates(&self, p: Pos2, r: Rect, search: &ElementSearch<'_>) -> PickCandidates {
+        let projector = self.camera.projector(r);
+        let reach = Rect::from_center_size(p, Vec2::splat(self.pick_radius() * 2.));
+        // Points and edges where they show: on a smooth surface, not its
+        // cage, as selection picks them (`item_pick_candidates`).
+        let mut out = PickCandidates::default();
+        let everywhere = |_: Pos2| true;
+        let polygons_by_wire = search.through && search.mode == TweakMode::Polygon;
+        for &id in search.ids {
+            let Some(item) = self.grabbed_item(id) else {
+                continue;
+            };
+            let Ok(matrix) = self.editor.scene.world_matrix(id) else {
+                continue;
+            };
+            for (wanted, kind) in [
+                (search.mode.grabs_vertices(), Mode::Vertex),
+                (search.mode.grabs_edges(), Mode::Edge),
+            ] {
+                if wanted || polygons_by_wire {
+                    self.item_pick_candidates(
+                        item,
+                        matrix,
+                        kind,
+                        reach,
+                        &everywhere,
+                        &projector,
+                        &mut out,
+                    );
+                }
+            }
+        }
+        out
+    }
+
+    /// The grab for `hit`, one of `wires`, with where the pointer holds it.
+    fn pick_on_wire(
+        &self,
+        p: Pos2,
+        wires: &PickCandidates,
+        hit: (u64, Component),
+    ) -> Option<TweakPick> {
+        let (item, element, at) = match hit {
+            (id, Component::Vertex(v)) => {
+                let &(_, _, _, at) = wires.points.iter().find(|c| c.0 == id && c.1 == v)?;
+                (id, TweakElement::Vertex(v), at)
+            }
+            (id, Component::Edge(a, b)) => {
+                // The grab point on the nearest drawn piece of the edge (a
+                // smooth surface traces each cage edge in several pieces).
+                let (_, [(qa, za), (qb, zb)], [wa, wb]) = wires
+                    .edges
+                    .iter()
+                    .filter(|c| c.0 == id && c.1 == a && c.2 == b)
+                    .map(|c| {
+                        let [(qa, _), (qb, _)] = c.3;
+                        (input::segment_distance(p, qa, qb), c.3, c.4)
+                    })
+                    .min_by(|x, y| x.0.total_cmp(&y.0))?;
+                let d = qb - qa;
+                let t = ((p - qa).dot(d) / d.length_sq().max(1e-8)).clamp(0., 1.);
+                let t = picking::span_world_parameter(&self.camera, t, za, zb);
+                (id, TweakElement::Edge(a, b), wa.lerp(wb, t))
+            }
+            _ => return None,
+        };
+        Some(TweakPick {
+            grab: TweakGrab { item, element },
+            at,
         })
     }
 
@@ -323,15 +415,12 @@ impl Operandi {
         let mut target = origin + direction * ((pick.at - origin).dot(forward) / along);
         // SN-12: the grab point snaps like a handle; the grabbed element's
         // own points aren't targets.
-        let grabbed: std::collections::BTreeSet<u32> = match pick.grab.element {
-            TweakElement::Vertex(v) => [v].into(),
-            TweakElement::Edge(a, b) => [a, b].into(),
-            TweakElement::Polygon(f) => self
-                .grabbed_item(pick.grab.item)
-                .and_then(|i| i.mesh.faces.get(f as usize))
-                .map(|face| face.vertices.iter().copied().collect())
-                .unwrap_or_default(),
-        };
+        let grabbed: std::collections::BTreeSet<u32> = self
+            .grabbed_item(pick.grab.item)
+            .and_then(|i| pick.grab.element.points(&i.mesh).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
         if let Some(snapped) = self.snap_point(target, Some(grabbed), r) {
             target = snapped;
         }
@@ -419,20 +508,20 @@ impl Operandi {
                 }
             }
             TweakElement::Edge(a, b) => lines([(a.min(b), a.max(b))].into(), color),
-            TweakElement::Polygon(f) => {
-                if let Some(face) = item.mesh.faces.get(f as usize) {
+            // Every polygon that will move lights up (EMV-07, ours).
+            _ => {
+                let mut edges = std::collections::BTreeSet::new();
+                for f in element.polygons(&item.mesh) {
+                    let Some(face) = item.mesh.faces.get(f as usize) else {
+                        continue;
+                    };
                     let v = &face.vertices;
-                    let n = v.len();
-                    lines(
-                        (0..n)
-                            .map(|i| {
-                                let (a, b) = (v[i], v[(i + 1) % n]);
-                                (a.min(b), a.max(b))
-                            })
-                            .collect(),
-                        color,
-                    );
+                    edges.extend((0..v.len()).map(|i| {
+                        let (a, b) = (v[i], v[(i + 1) % v.len()]);
+                        (a.min(b), a.max(b))
+                    }));
                 }
+                lines(edges, color);
             }
         };
         outline(pick.grab.element, palette::rollover());

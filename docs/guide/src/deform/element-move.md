@@ -25,6 +25,7 @@ In a UV view, a component selection limits what you can grab and where
 | **Mode** | What a drag grabs: **Auto** (whatever is nearest), **Auto Center**, **Vertex**, **Edge**, **Edge Center**, **Polygon** or **Polygon Center**. | Auto |
 | **Range** | How far the move spreads to nearby points; 0 moves only the element. | 0 m |
 | **Connected Elements** | Which nearby points the range reaches: **Ignore** (any within range), **Use Connectivity**, **Rigid Connections** (the whole piece moves as one) or **Edge Loops**. | Ignore |
+| **Always Raycast** | On, only what faces you can be grabbed. Off, **Wireframe** views also let you grab points and edges on the far side; the middle of a polygon then grabs nothing, and Mode **Polygon** grabs every polygon that meets at the point or edge under the pointer. Solid views and the Center modes are the same either way. | On |
 | **Shape**, **In**, **Out** | How the move fades over **Range**. | Linear |
 | **Slip UVs** | Moved points take the UVs the surface had where they land, so the texture stays put. | Off |
 
