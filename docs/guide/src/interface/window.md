@@ -7,10 +7,9 @@ bar of modes along the bottom.
 
 ![The Operandi window with numbered parts](../images/window.png)
 
-This is the window on a Mac, with the default **Model** tool set, a new
-scene, no tool active and nothing selected. **Show Work Plane** is set
-to **Always** in **Viewport Properties** and **Work Plane Opacity** raised to 60% so the work plane shows. The
-numbers match the list below.
+This is a new scene on a Mac. The numbers match the list below. The work
+plane's grid (15) is switched on for the picture. Yours stays hidden until you
+fix the plane.
 
 ## Parts of the window
 
@@ -37,12 +36,10 @@ report a problem.
    wrap round at the ends.
    The **Setup** tab in the **Setup** set also has **Locator** (adds a Locator,
    **L**; the **Animation** set has it too), the **Match** buttons and a
-   **Work Plane** row. For **Match**, **Position**, **Rotation** and
+   [Work Plane](work-plane.md) row. For **Match**, **Position**, **Rotation** and
    **Scale**, select the items to change, then the item to match last:
    the others take its world position, rotation and scale (or just the
-   one you clicked), in one undo step. **Align to Selection** and
-   **Reset** in the **Work Plane** row do what the same buttons in the
-   work plane settings do.
+   one you clicked), in one undo step.
 3. **Tool Tabs**: a strip of tabs (**Create**, **Select**, **Deform**, …)
    beside the **Toolbox**, on the side facing the views. It shows while
    the pointer is over the tool bar, floating over the edge of the view,
@@ -107,10 +104,7 @@ report a problem.
     view. Colored lines mark the ground axes in angled views. **Grid**
     in the **Readout** gives the size of one square. Models hide the grid
     where they are in front of it, including the work plane's grid.
-15. **Work Plane**: the plane that new shapes are drawn and placed on.
-    Unless you fix it, Operandi turns it to face the view; here it is the
-    upright **XY** plane. Click **Work Plane** in the **Mode bar** to lay
-    it on what you have selected, and again to let it go. See
+15. **Work Plane**: the invisible sheet that new shapes are drawn on. See
     [Work Plane](work-plane.md).
 16. **Axis marker**: shows which way X, Y and Z point. The line under it
     names the work plane (here **XY**, picked automatically). Turn it off
