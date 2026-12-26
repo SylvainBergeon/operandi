@@ -115,11 +115,22 @@ report a problem.
     it moves onto the selection and turns to face it, even when the
     selection is slanted, and stays there while you orbit. One polygon
     puts the plane on that polygon, with its lines along the polygon's
-    longest side; points, edges and items work too, and with nothing
+    longest side; points, edges and items work too (with several items it
+    uses the one you picked first), and with nothing
     selected it lies on the visible mesh. Click it while it's lit to turn
     it off: the plane goes back to automatic and its grid is hidden. The
     ground grid stays either way: **Show Grid** in **Viewport Properties**
     is its own switch.
+
+    While the plane is fixed, **Top**, **Bottom**, **Front**, **Back**,
+    **Left** and **Right** turn to look straight along it, so you can work
+    on a slanted part as if it lay flat. Zoom stays, and the plane's center
+    lands where the scene's origin was. These views then draw the work
+    plane's grid only, and new points, handles and grid snapping follow it.
+    Turn the plane off and the views turn back. **Perspective** and camera
+    views don't move, and backdrop pictures stay where they are in the
+    scene, so they look slanted.
+
     **End** and **Reset Work Plane** do the same. Each edit gives you one
     **Work Plane** undo step. A fixed plane is saved with the scene.
 
@@ -171,7 +182,7 @@ report a problem.
     | End | Reset to Automatic. |
     | Page Up / Page Down | Walk out / in by one grid step along the plane's normal. |
     | Shift+Page Up / Shift+Page Down | Rotate 90° about the plane's X / Z axis. |
-    | Alt+O | Move the centre to the surface under the pointer and keep the orientation. |
+    | Alt+O | Put an untilted plane, facing the axis nearest your view, at the depth of the surface under the pointer. |
 
     New shapes and **Create** points lie along the work plane once you fix
     it, moved or tilted: **Position**, size and **Axis** count along the
