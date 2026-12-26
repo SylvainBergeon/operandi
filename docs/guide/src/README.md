@@ -20,7 +20,7 @@ running.
 ## About this guide
 
 Each copy of the guide describes the Operandi it was made with. The one on
-the website follows the newest test build, so it can be a little ahead of the
+the website follows the newest changes, so it can be a little ahead of the
 version you have. Every picture is a capture of Operandi itself, made by a
 script so it can be remade for each release.
 
