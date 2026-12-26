@@ -1,105 +1,78 @@
 <!-- help-ids: ; template: tutorial ; since: 0.1.0 -->
 # Materials basics
 
-A material says what a surface is made of: its color, how shiny it is, whether
-light goes through it. You give a material to polygons by name, then shape its
-look in the **Shader Tree**. This page makes a shiny red material, then puts a
-picture on it.
+A material gives polygons their color and shine. You name it, put it on polygons,
+then change its look in the **Shader Tree**.
 
-## Give polygons a material
+## Put a material on polygons
 
-1. Press **3** for **Polygons** and select the polygons. With nothing selected,
-   the whole mesh gets the material.
-2. Press **M**. The **Set Material** window opens.
-3. Type a name, such as `Red paint`, and pick a **Color**.
-4. Click **OK**.
+1. Press **3** for **Polygons** and select them. Select nothing to use the whole
+   mesh.
+2. Press **M**.
+3. Type a name, pick a **Color** and click **OK**.
 
-One mesh can have as many materials as you like. Give different polygons
-different names. Use a name again to give more polygons the same material.
+Use the same name again to give more polygons that material.
 
-To see the result while you work, click **Performance** in the view header and
-choose **Quality**: see [Lux viewport shading](../interface/viewport-shading.md).
+To see materials properly in the view, click **Performance** at the top of it and
+choose **Quality**.
 
-## Change how it looks
+## Change its look
 
-1. Open the **Shader Tree** tab at the top right. Your material has a group with
-   its name.
-2. Open the group and click the material inside it, such as **Red paint
-   Material**. Its settings show in **Properties**.
-3. Change these first:
+1. Open the **Shader Tree** tab at the top right.
+2. Open the group with your material's name and click the material inside.
+3. Change it in **Properties**.
 
 | Setting | What it does |
 | --- | --- |
-| **Diffuse Color** | The main color. |
-| **Roughness** | How blurred reflections are. Low is polished, high is dull. |
-| **Metallic** | Turns the surface into metal. Use all or nothing for most things. |
-| **Specular Amount** | How strongly a surface that isn't metal reflects. |
-| **Luminous Intensity** | Makes the surface glow. **Luminous Color** sets the color. |
-| **Transparent Amount** | Lets light through. It is on the **Transparency** tab, with **Refractive Index** for glass or water. |
+| **Diffuse Color** | The main color |
+| **Roughness** | Low is polished, high is dull |
+| **Metallic** | 100% for metal, 0% for everything else |
+| **Specular Amount** | How shiny non-metals are |
+| **Luminous Intensity** | Makes it glow |
+| **Transparent Amount** | Lets light through. On the **Transparency** tab |
 
-Some places to start:
-
-| For | Set |
-| --- | --- |
-| Plastic | A color, and medium **Roughness**. |
-| Metal | **Metallic** at full, and the metal's color as **Diffuse Color**. |
-| Glass | **Transparent Amount** at full, low **Roughness**, **Refractive Index** 1.5. |
-| A lamp | **Luminous Intensity** above zero. |
-
-Polygons without a material of their own use the **Base Material** at the bottom
-of the tree.
+For glass, set **Transparent Amount** to 100%, **Roughness** low and **Refractive
+Index** to 1.5.
 
 ## Put a picture on it
 
-1. Drag a picture from your file browser over the material in the **Shader Tree**
-   and drop it. It becomes an **Image Map** layer in the same group.
-2. Check its **Effect** column. It says what the picture changes: **Diffuse
-   Color**, **Roughness**, **Normal** and so on. Click it to choose another.
+1. Drag the picture from your file browser onto the material in the Shader Tree.
+2. In the **Effect** column, choose what it changes, such as **Diffuse Color** or
+   **Roughness**.
 
-A picture lands where the mesh's UVs say. If yours has no UVs, select the layer,
+If the picture looks smeared, the mesh has no good UVs. Click the picture's layer,
 open its **Texture Locator** tab and set **Projection Type** to **Cubic**, or make
 UVs with [Project](../uv/project.md).
 
-You can drop a whole set of pictures at once. Names such as `brick_roughness.png`
-get the right Effect by themselves: see
-[Image layer names and Effects](../panels/shader-tree.md#image-layer-names-and-effects).
+Files named like `brick_roughness.png` get the right Effect
+[by themselves](../panels/shader-tree.md#image-layer-names-and-effects).
 
-## Add a pattern without a picture
+## Add a pattern
 
-Select the material, click **Add Layer ▾** and open **Textures**. **Noise**,
-**Checker**, **Wood** and the others are worked out as you render, so they need no
-UVs and stay sharp up close. Set the **Effect** to **Roughness** or **Bump** to
-break up a surface that looks too clean.
+1. Click the material.
+2. Click **Add Layer ▾**, open **Textures** and pick one, such as **Noise**.
+3. Choose its **Effect**.
 
-## How layers stack
+## Stack layers
 
-The tree works like layers in a picture editor. A layer higher up covers the ones
-below it.
+Higher layers cover lower ones. Drag them to reorder.
 
-- A layer inside a material's group changes only that material.
-- **%** sets how strongly a layer covers what is below.
-- **B** sets how it mixes: multiply, add and so on.
-- The eye turns a layer off, so you can compare.
+| Column | What it does |
+| --- | --- |
+| Eye | Turns the layer off |
+| **%** | How strongly it covers what is below |
+| **B** | How it blends |
 
-## Ready-made materials
+If changing a material does nothing, a layer above is covering it. Turn off its
+eye to check.
 
-The Preset Browser (**F6**) can show free materials from the web. You turn them on
-once: see [Online libraries](online-libraries.md). Drag one onto a mesh to put it
-on those polygons.
+## Get ready-made materials
 
-## If it doesn't work
-
-- **The material doesn't show.** The view may use a shading style that ignores
-  materials. Choose **Quality**
-  in the view header.
-- **Changing the material changes nothing.** You may have the **Base Material**
-  selected, or a layer above covers it. Turn off the eye on the layers above.
-- **The picture is smeared.** The mesh has no good UVs there. Set **Projection
-  Type** to **Cubic**.
+Turn on a library under [Online libraries](online-libraries.md), press **F6**, and
+drag a material onto your mesh.
 
 ## Related
 
 - [Shader Tree](../panels/shader-tree.md)
 - [Set Part and Set Material](../polygon/part-material.md)
-- [How materials are saved](how-materials-are-saved.md)
 - [Lights and cameras basics](../lights-cameras/basics.md)
