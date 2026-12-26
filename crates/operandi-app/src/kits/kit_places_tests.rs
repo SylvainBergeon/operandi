@@ -102,19 +102,18 @@ fn a_picture_that_cannot_show_says_why_and_its_button_stays() {
     write(&root.0, "broken.png", "hello");
     write(&root.0, "twin.svg", SQUARE);
     write(&root.0, "twin.light.svg", WIDE);
-    let mut cases = vec![
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&secret, root.0.join("Kits/toy/link.svg")).unwrap();
+    let cases = [
         ("wide.svg", "must be square"),
         ("gone.svg", "no such file"),
         ("notes.txt", ".png, .jpg or .svg"),
         ("broken.png", "can't show"),
         ("../../secret.svg", "inside the kit folder"),
         ("twin.svg", "twin.light.svg"),
+        #[cfg(unix)]
+        ("link.svg", "inside the kit folder"),
     ];
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink(&secret, root.0.join("Kits/toy/link.svg")).unwrap();
-        cases.push(("link.svg", "inside the kit folder"));
-    }
     let names: Vec<String> = (0..cases.len()).map(|i| format!("f{i}.json")).collect();
     let texts: Vec<String> = cases
         .iter()
