@@ -29,6 +29,7 @@ impl Operandi {
         } else {
             self.show_workplane();
         }
+        self.face_work_plane();
     }
 
     pub(crate) fn workplane_error(&mut self, message: &str) {

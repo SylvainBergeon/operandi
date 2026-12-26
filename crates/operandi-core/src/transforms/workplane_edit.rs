@@ -4,7 +4,7 @@
 //! except one edited back to the origin with no turn, which is automatic
 //! again (WP-14). The app turns each into one `Command::Workplane`, so
 //! each is an undo step.
-use crate::workplane_frame::{TINY, frame_from, major_frame};
+use crate::workplane_frame::{TINY, frame_from};
 use crate::{RotationOrder, Workplane};
 use glam::{DMat3, DQuat, DVec3};
 
@@ -18,7 +18,7 @@ pub fn effective(plane: &Workplane, view_plane: u8) -> Workplane {
     if plane.fixed {
         return plane.clone();
     }
-    Workplane::fixed_with_frame(plane.center, major_frame(view_plane.min(2)))
+    Workplane::unturned(plane.center, view_plane)
 }
 
 /// WP-30: turned by `degrees` about its own axis `axis` (0 X, 1 Y, 2 Z),
@@ -33,9 +33,11 @@ pub fn rotated(plane: &Workplane, axis: usize, degrees: f64) -> Workplane {
 
 /// WP-31: moved `distance` along its own axis `axis`.
 pub fn offset(plane: &Workplane, axis: usize, distance: f64) -> Workplane {
-    let frame = plane.frame();
-    let along = frame.col(axis.min(2));
-    Workplane::fixed_with_frame(plane.center + along * distance, frame)
+    Workplane {
+        fixed: true,
+        center: plane.center + plane.frame().col(axis.min(2)) * distance,
+        ..plane.clone()
+    }
 }
 
 /// WP-33: one step along its normal (Out positive, In negative).

@@ -121,6 +121,16 @@ report a problem.
     it off: the plane goes back to automatic and its grid is hidden. The
     ground grid stays either way: **Show Grid** in **Viewport Properties**
     is its own switch.
+
+    While the plane is fixed, **Top**, **Bottom**, **Front**, **Back**,
+    **Left** and **Right** turn to look straight along it, so you can work
+    on a slanted part as if it lay flat. Zoom stays, and the plane's center
+    lands where the scene's origin was. These views then draw the work
+    plane's grid only, and new points, handles and grid snapping follow it.
+    Turn the plane off and the views turn back. **Perspective** and camera
+    views don't move, and backdrop pictures stay where they are in the
+    scene, so they look slanted.
+
     **End** and **Reset Work Plane** do the same. Each edit gives you one
     **Work Plane** undo step. A fixed plane is saved with the scene.
 
