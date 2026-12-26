@@ -60,6 +60,8 @@ Turn on **Also Save Every Render to Pictures** under **Rendering** in
 
 ## Related
 
+- [Lights and cameras basics](../lights-cameras/basics.md)
+- [Materials basics](../materials/basics.md)
 - [Render item: Settings tab](render-settings.md)
 - [Shots](shots.md)
 - [Render passes](render-passes.md)
