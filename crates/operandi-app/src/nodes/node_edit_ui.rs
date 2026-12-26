@@ -404,7 +404,7 @@ fn math_operation_menu(
 ) {
     ui.horizontal(|ui| {
         ui.label("Operation");
-        egui::ComboBox::from_id_salt(("node-view-math-op", node))
+        ComboBox::from_id_salt(("node-view-math-op", node))
             .selected_text(current.label)
             .show_ui(ui, |ui| {
                 for op in operandi_core::nodes::value_nodes::MATH_OPS {
