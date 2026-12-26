@@ -1047,18 +1047,17 @@ for n in range(6):
 fn undo_inside_a_long_script_takes_back_one_command() {
     let (mut e, id) = triangle();
     e.history.settings.max_undo_level = 3;
-    let out = ok(
+    ok(
         &mut e,
         &format!(
             "import operandi
 for y in range(1, 9):
     operandi.set_channel({id}, 'pos.Y', y)
 operandi.undo()
-print(operandi.get_channel({id}, 'pos.Y'))
 "
         ),
     );
-    assert!(out.contains('7'), "{out}");
+    assert_eq!(e.scene.item(id).unwrap().transform.translation.y, 7.);
 }
 
 #[test]
