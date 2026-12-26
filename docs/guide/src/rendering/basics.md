@@ -56,8 +56,9 @@ lights everything from all around.
 | **Spot Light** | A cone of light, like a stage lamp. |
 | **Dome Light** | Even light from every side. |
 
-Surfaces get their look from materials: see the
-[Shader Tree](../panels/shader-tree.md).
+See [Lights and cameras basics](../lights-cameras/basics.md) for the other kinds and
+a simple setup. Surfaces get their look from materials: see
+[Materials basics](../materials/basics.md).
 
 ## Clean up a grainy picture
 
