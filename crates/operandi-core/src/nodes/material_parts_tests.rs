@@ -355,3 +355,22 @@ fn ng270_part_wires_and_split_ports_save_and_reopen() {
     let back = crate::persistence::decode(&bytes).unwrap();
     assert_eq!(back.shader_tree, e.scene.shader_tree);
 }
+
+#[test]
+fn ng122_a_port_lists_its_wired_parts_and_their_drivers() {
+    let (mut e, group) = editor();
+    let k = constant(&mut e, group, "float", "0.5");
+    let colour = constant(&mut e, group, "color3", "1, 0, 0");
+    let blend = add(&mut e, group, "mix", "color3");
+    connect(&mut e, group, &k, "out", input(&blend, "fg.b")).unwrap();
+    connect(&mut e, group, &colour, "out.r", input(&blend, "fg.r")).unwrap();
+    let g = e.scene.shader_tree.group_nodes(group).unwrap();
+    assert_eq!(
+        g.part_drivers(&input(&blend, "fg"), "color3"),
+        [
+            ("r".to_string(), format!("{colour} out.r")),
+            ("b".to_string(), k.clone()),
+        ]
+    );
+    assert!(g.part_drivers(&input(&blend, "bg"), "color3").is_empty());
+}
