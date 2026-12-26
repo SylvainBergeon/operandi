@@ -21,10 +21,14 @@ Everything here is in the **Setup** tool set: click the bone at the left end
 of the [Mode bar](../interface/window.md). Its **Rig** tab has nearly every tool on
 this page; the others say where they are. Press **5** for **Items** first.
 
+Many steps here need two or more items picked in order. In the
+[Items list](../panels/items-list.md), click the first and **Ctrl**-click the
+others. In a 3D view, **Shift**-click them.
+
 ## Make one item follow another
 
 1. Select the item that should follow.
-2. Shift-click the item to follow, so it is picked last.
+2. Add the item to follow, so it is picked last.
 3. Press **Control+P**, or click **Parent**.
 
 The first item now moves, turns and scales with the last one.
@@ -35,7 +39,7 @@ in the [Items list](../panels/items-list.md).
 
 A rig has a resting pose: the pose the mesh was tied to its joints in.
 **Setup** shows that pose and lets you change it, and ignores keys while you
-do. Turn it on to bind a mesh or add IK, and off again to animate. If a rig
+do. A yellow frame around the view tells you it is on. Turn it on to bind a mesh or add IK, and off again to animate. If a rig
 button says that it needs Setup mode, this is the one.
 
 ## Bend a mesh with joints
@@ -51,7 +55,7 @@ You need a mesh with enough points to bend, such as a tall
    click adds a joint that hangs from the one before. With **Intersection** on,
    each joint goes halfway through the mesh under the pointer.
 3. Drag a joint while the button is still down to place it better.
-4. Click **Skeleton** again to put the tool away.
+4. Close the tool's window to put the tool away.
 
 In the tool's window, **Edit** moves joints, **Insert** adds one in a chain and
 **Delete** removes one. Shift-click starts a separate chain. Set **Symmetry**
@@ -60,7 +64,7 @@ to **X** to draw both arms at once.
 ### Bind the mesh
 
 1. Click **Setup** to turn it on.
-2. Select the mesh, then Shift-click the bottom joint, the root of the chain.
+2. Select the mesh, then add the bottom joint, the root of the chain.
 3. Click **Bind**, choose a **Bind Type** and click **OK**.
 4. Click **Setup** again to turn it off.
 
@@ -90,8 +94,9 @@ the finished side to the other. See [Skin influences](skin-influences.md).
 1. Turn **Setup** on.
 2. Select the three joints of the arm in order: shoulder, elbow, wrist. The
    elbow must already bend a little, so Operandi knows which way it goes.
-3. Click **Two-Bone IK**. A goal appears at the wrist.
-4. Turn **Setup** off, select the goal and move it. The arm follows.
+3. Click **Two-Bone IK**, on the **Rig** or **Inverse Kinematics** tab. A goal
+   appears at the wrist, already selected.
+4. Turn **Setup** off and move the goal. The arm follows.
 
 For a tail or a tentacle, select the first and the last joint and click
 **Chain IK** instead. **Up Vector** adds a second handle that the elbow points
@@ -104,7 +109,7 @@ joint and the rest of the chain follows.
 ## Constraints
 
 1. Select the item that should follow.
-2. Shift-click the item it should follow.
+2. Add the item it should follow.
 3. Click a kind on the **Constraints** tab, or choose one from **Animate >
    Constrain**.
 

@@ -99,7 +99,7 @@ For a quick movie without waiting, record a
 
 - **Only some items**: select them and press **Shift+F9**. The lights and the
   environment stay.
-- **Only part of the picture**: in the Render window, click **Region**, drag a
+- **Only part of the picture**: in the Render window, turn on **Region**, drag a
   rectangle on the picture and click **Render Region**.
 
 ## If it doesn't work
