@@ -15,7 +15,8 @@ The easy way is to look through it:
 
 1. Open the view's camera menu (it says **Perspective**) and choose **Camera >
    (Render Camera)**.
-2. Orbit, pan and zoom until you like the picture. You are moving the camera.
+2. Orbit, pan and zoom until you like the picture. You are moving the camera. The
+   frame in the view shows what the picture will hold.
 3. Go back to **Perspective** in the same menu to keep modeling.
 
 If you already have a good angle in a **Perspective** view, select the camera and
@@ -78,7 +79,7 @@ Click **Add Item ▾**, open **Lights** and pick one:
 
 Then select it and set these in **Properties**:
 
-- **Its strength**, the first number. The label depends on the kind of light:
+- **Its strength**, the first number below **Item Transform** and **Targeting**. The label depends on the kind of light:
   **Radiant Exitance**, **Radiant Intensity** or **Radiance**.
 - **Color**, under **Light Material**. **Set Temperature (Kelvins)...** picks a
   color by warmth: 3200 for a lamp, 5500 for noon sun.
@@ -117,7 +118,7 @@ objects. It is in the **Shader Tree** under **Environments**.
   blend of four colors, from **Zenith Color** straight up to **Nadir Color**
   straight down.
 - **A real sky or a studio**: load an HDR picture, which is a photo that lights
-  the scene. Double-click one in the Preset Browser (**F6**).
+  the scene. Click it, then **Load Image...** in **Properties**.
   [Online libraries](../materials/online-libraries.md) shows where to get free ones.
 - **Hide it**: turn off **Visible to Camera**. It still lights the scene.
 

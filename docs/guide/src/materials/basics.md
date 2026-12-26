@@ -17,8 +17,8 @@ picture on it.
 One mesh can have as many materials as you like. Give different polygons
 different names. Use a name again to give more polygons the same material.
 
-To see the result while you work, choose **Quality** from the view header's
-**Display** menu: see [Lux viewport shading](../interface/viewport-shading.md).
+To see the result while you work, click **Performance** in the view header and
+choose **Quality**: see [Lux viewport shading](../interface/viewport-shading.md).
 
 ## Change how it looks
 
@@ -90,7 +90,8 @@ on those polygons.
 ## If it doesn't work
 
 - **The material doesn't show.** The view may use a shading style that ignores
-  materials. Choose **Quality** from the **Display** menu.
+  materials. Choose **Quality**
+  in the view header.
 - **Changing the material changes nothing.** You may have the **Base Material**
   selected, or a layer above covers it. Turn off the eye on the layers above.
 - **The picture is smeared.** The mesh has no good UVs there. Set **Projection
