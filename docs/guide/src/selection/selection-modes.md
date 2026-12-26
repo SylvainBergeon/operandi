@@ -74,9 +74,11 @@ Locators** in the view's options (**O**) to see them.
 In a **Wireframe** view, a click reaches vertices and edges on the far side
 of the mesh too. It selects every vertex within reach of the pointer, front
 and back, or the edge closest to the pointer, whichever side it is on. Edges
-that lie exactly on top of each other are selected together. **Shift**- and
-**Control**-clicks, and clicks on polygons, pick only what faces you. What a
-click will take lights up under the pointer first. To click only what faces
+that lie exactly on top of each other are selected together. **Shift**-click adds
+and **Control**-click removes the same vertices or edges, front and back.
+Clicks on polygons, and every click while **Shortest Path Mode** is on, pick
+only what faces you. What a click will take lights up under the pointer
+first. To click only what faces
 you, set **Preferences > Input > Selection > Polygon Selection** to
 **Frontface only** or **Always Raycast**. **No Raycast** makes clicks reach
 the far side in every view style.

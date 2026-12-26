@@ -1,5 +1,6 @@
-//! What a plain click on points or edges takes, and what lights up under
-//! the pointer before it (WFP-01..14, the maintainer, 2026-12-26). In a
+//! What a click on points or edges takes, adds (Shift) or removes (Ctrl),
+//! and what lights up under the pointer before it (WFP-01..14, 40, 41, the
+//! maintainer, 2026-12-26). In a
 //! Wireframe view both reach the far side, as paint and lasso selection do
 //! there (#2318). Clicks that don't reach through pick the one nearest
 //! visible element. Still open: docs/questions/wireframe-clicks.md.
@@ -11,10 +12,13 @@ use crate::selection_preferences::PolygonSelection;
 pub(super) const SAME_EDGE_DISTANCE: f32 = 0.5;
 
 impl Operandi {
-    /// Whether a plain click picks points and edges on the far side: the
-    /// view's style and the Polygon Selection preference decide (WFP-10).
+    /// Whether a click picks points and edges on the far side: the view's
+    /// style and the Polygon Selection preference decide (WFP-10). Shortest
+    /// Path Mode runs a path between the last two picks, so there a click
+    /// keeps to one visible element (WFP-Q07).
     pub(super) fn click_reaches_through(&self) -> bool {
         matches!(self.editor.scene.selection.mode, Mode::Vertex | Mode::Edge)
+            && !self.selection_preferences.shortest_path_mode
             && self.far_side_in_reach()
     }
 
@@ -31,18 +35,18 @@ impl Operandi {
         }
     }
 
-    /// Everything a selecting click at `p` takes, nearest first. Shift and
-    /// Ctrl clicks aren't measured, so they keep the visible pick.
-    pub(super) fn click_hits(&self, p: Pos2, r: Rect, how: ClickHow) -> Vec<(u64, Component)> {
-        if how == ClickHow::Replace && self.click_reaches_through() {
+    /// Everything a selecting click at `p` acts on, nearest first: a plain
+    /// click takes it, Shift adds it, Ctrl removes it (WFP-40, 41).
+    pub(super) fn click_hits(&self, p: Pos2, r: Rect) -> Vec<(u64, Component)> {
+        if self.click_reaches_through() {
             self.hits_through(p, r)
         } else {
             self.pick_component(p, r).into_iter().collect()
         }
     }
 
-    /// The points or edges that light up under the pointer: what a plain
-    /// click takes (WFP-14), or with Closest rollovers the nearest element.
+    /// The points or edges that light up under the pointer: what a
+    /// click acts on (WFP-14), or with Closest rollovers the nearest element.
     pub(super) fn rollover_hits(
         &self,
         p: Pos2,
