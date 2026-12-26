@@ -4,7 +4,6 @@
 //! except one edited back to the origin with no turn, which is automatic
 //! again (WP-14). The app turns each into one `Command::Workplane`, so
 //! each is an undo step.
-use crate::workplane_fit::nearest_major_plane;
 use crate::workplane_frame::{TINY, frame_from, major_frame};
 use crate::{RotationOrder, Workplane};
 use glam::{DMat3, DQuat, DVec3};
@@ -48,8 +47,8 @@ pub fn walked(plane: &Workplane, step: f64) -> Workplane {
 /// faces the scene axis closest to `forward` (the view's direction), at
 /// `point`'s place along that axis; the centre's other two values are 0.
 pub fn unturned_at(point: DVec3, forward: DVec3) -> Workplane {
-    let plane = nearest_major_plane(forward);
-    let axis = major_frame(plane).y_axis.abs();
+    let plane = crate::workplane_fit::nearest_major_plane(forward);
+    let axis = crate::mesh::orient(DVec3::Y, plane).abs();
     Workplane {
         fixed: true,
         plane,
