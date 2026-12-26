@@ -4,7 +4,8 @@
 
 - [Getting started](getting-started.md)
 - [Interface](interface/window.md)
-    - [Panels and docking]()
+    - [Panels and docking](interface/panels.md)
+    - [Big scenes](interface/big-scenes.md)
     - [Items list](panels/items-list.md)
     - [The tool bar](interface/tool-bar.md)
     - [Find](interface/find.md)
