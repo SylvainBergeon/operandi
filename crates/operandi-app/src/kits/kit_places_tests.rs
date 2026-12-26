@@ -204,7 +204,8 @@ fn a_kits_tool_brings_its_picture_to_every_button() {
         icon_file: file.map(str::to_owned),
         ..Default::default()
     };
-    let press = root.0.join("Kits/toy/press.svg").display().to_string();
+    let press = root.0.join("Kits").join("toy").join("press.svg");
+    let press = press.display().to_string();
     let wears = |c: Control| a.control_picture_file(&c);
     let line = "tool.set kit.Toy.press on";
     assert_eq!(wears(button(line, None, None)), Some(press));
