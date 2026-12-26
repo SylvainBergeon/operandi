@@ -147,10 +147,12 @@ fn the_reset_line_puts_the_work_plane_back_to_automatic() {
     );
 }
 
-/// Camera and pointer aimed at the front face of the box.
+/// Camera and pointer aimed at the front face of the box, in a view the
+/// work plane doesn't turn (Front would, WP-90).
 fn surface_app() -> Operandi {
     let mut app = cube_app();
-    app.camera.view = View::Front;
+    app.camera.view = View::Orthographic;
+    (app.camera.yaw, app.camera.pitch) = (0., 0.);
     app.viewport_rect = app.nav_rect();
     app.nav_pointer = Some(app.viewport_rect.center());
     app.corner.areas.insert(app.active_view, app.viewport_rect);

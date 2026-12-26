@@ -2,7 +2,6 @@
 //! plane is fixed through the selection and turned to face it.
 use glam::{DMat3, DQuat, DVec3};
 use operandi_core::workplane_fit::{fit_workplane, nearest_major_plane};
-use operandi_core::workplane_frame::major_frame;
 use operandi_core::*;
 
 /// The spec's measured box: 1 x 2 x 3 m around (5, 1, 2), as the active
@@ -170,8 +169,9 @@ fn wp20_one_polygon_its_centre_its_normal_z_along_its_longest_edge() {
             "Z {} for {normal}",
             frame.z_axis
         );
-        // A major-plane face needs no stored turn (older builds read it).
-        assert_eq!(w.rotation.is_some(), frame != major_frame(w.plane));
+        // Only the ground's own axes need no stored turn: the flat views
+        // turn onto an upright face too (WP-90).
+        assert_eq!(w.rotation.is_some(), frame != DMat3::IDENTITY);
     }
 }
 
@@ -593,8 +593,13 @@ fn a_turned_plane_is_accepted_saved_and_reopened() {
     let again = persistence::decode(&bytes).unwrap();
     assert!(again.workplane.frame().abs_diff_eq(w.frame(), 1e-12));
 
-    // A plane on a major plane keeps the older number.
-    e.scene.workplane = Workplane::fixed_with_frame(DVec3::ONE, major_frame(1));
+    // An unturned plane keeps the older number.
+    e.scene.workplane = Workplane {
+        fixed: true,
+        plane: 1,
+        center: DVec3::ONE,
+        rotation: None,
+    };
     let bytes = persistence::encode(&e.scene).unwrap();
     let doc: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert!(doc["version"].as_u64().unwrap() < 95);
