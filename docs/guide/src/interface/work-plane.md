@@ -32,8 +32,18 @@ Select something, then click **Work Plane**:
 | Three points | Through all three |
 | One point | To that point, without turning |
 | An item | To the item, turned the same way |
+| Several items | To the one you picked first |
 
 You can also skip the selecting. Point at a surface and press **Home**.
+
+## Look straight at it
+
+1. Fix the plane.
+2. Switch the view to **Top**, **Front** or another flat view.
+
+The flat views turn to line up with the plane, so you can work on a slanted part as
+if it lay flat. They turn back when you reset it. **Perspective** and camera views
+stay as they are.
 
 ## Turn it
 
@@ -107,7 +117,7 @@ right to keep the panel open.
 | **End** | Reset |
 | **Page Up**, **Page Down** | Raise or lower it one grid square |
 | **Shift+Page Up**, **Shift+Page Down** | Turn it 90° |
-| **Alt+O** | Move its center to the surface under the pointer |
+| **Alt+O** | Fix it straight, not tilted, at the depth of the surface under the pointer |
 | **Shift+End** | Open the settings |
 | **Numpad \*** | Show or hide its grid |
 
