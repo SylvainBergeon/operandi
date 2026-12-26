@@ -10,8 +10,16 @@
 //! Perspective, Orthographic, Camera and Light views only remember the
 //! plane, so one switched to Top keeps the scene point in its middle.
 use crate::camera::Camera;
-use crate::primitive_input::plane_normal;
 use glam::{DMat3, DVec3};
+
+/// The axis square to a construction plane.
+pub(crate) fn plane_normal(plane: u8) -> usize {
+    match plane {
+        1 => 0,
+        2 => 2,
+        _ => 1,
+    }
+}
 
 /// A fixed work plane: its centre and its axes in the world (columns X,
 /// normal, Z).

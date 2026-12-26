@@ -969,7 +969,7 @@ impl crate::Operandi {
                 crate::grid::spacing_along(
                     &self.camera,
                     r,
-                    self.shape_axis(crate::primitive_input::plane_normal(plane)),
+                    self.shape_axis(super::turned_view::plane_normal(plane)),
                     self.workplane_center(),
                 )
             };
