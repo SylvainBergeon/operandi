@@ -6,7 +6,7 @@ and reflections. Operandi renders with **Cycles**, which is built in.
 
 ## Make your first picture
 
-A new scene already has a camera and a light, so there is little to set up.
+A new scene already has a camera, a light and a sky, so there is little to set up.
 
 1. Make something to look at.
 2. Aim the camera: open the view's camera menu (it says **Perspective**) and
@@ -41,8 +41,10 @@ Resolution** is on, that wins.
 
 ## Light the scene
 
-1. Click **Add Item ▾** in the Items list and pick a light, or an
-   **Environment** to light everything from all around with a sky or a photo.
+A new scene has one **Directional Light** and an **Environment**, a soft sky that
+lights everything from all around.
+
+1. Click **Add Item ▾** in the Items list, open **Lights** and pick one.
 2. Select the light. Move and turn it like any item, and set its strength in
    **Properties**.
 
@@ -52,7 +54,7 @@ Resolution** is on, that wins.
 | **Area Light** | A soft window or studio panel. The bigger it is, the softer the shadows. |
 | **Point Light** | A bare bulb. |
 | **Spot Light** | A cone of light, like a stage lamp. |
-| **Dome Light** | Light from the whole sky. |
+| **Dome Light** | Even light from every side. |
 
 Surfaces get their look from materials: see the
 [Shader Tree](../panels/shader-tree.md).
@@ -102,8 +104,8 @@ For a quick movie without waiting, record a
 
 ## If it doesn't work
 
-- **The picture is black.** There is no light, or it points away. Add an
-  **Environment** to check.
+- **The picture is black.** There is no light, or it points away. Choose **Item >
+  Create Environment** to check.
 - **The camera points the wrong way.** Look through **(Render Camera)**, as in
   step 2 at the top.
 - **"Nothing to render: no Render Output is enabled".** In the Shader Tree, turn
