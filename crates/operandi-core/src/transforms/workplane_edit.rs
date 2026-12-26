@@ -45,9 +45,18 @@ pub fn walked(plane: &Workplane, step: f64) -> Workplane {
     offset(plane, 1, step)
 }
 
-/// WP-31 (Alt+O): the centre moved to `point`, the axes kept.
-pub fn moved_to(plane: &Workplane, point: DVec3) -> Workplane {
-    Workplane::fixed_with_frame(point, plane.frame())
+/// WP-88 (Alt+O): an unturned plane, whatever the plane was before. It
+/// faces the scene axis closest to `forward` (the view's direction), at
+/// `point`'s place along that axis; the centre's other two values are 0.
+pub fn unturned_at(point: DVec3, forward: DVec3) -> Workplane {
+    let plane = crate::workplane_fit::nearest_major_plane(forward);
+    let axis = crate::mesh::orient(DVec3::Y, plane).abs();
+    Workplane {
+        fixed: true,
+        plane,
+        center: point * axis,
+        rotation: None,
+    }
 }
 
 /// WP-29: through `point` on a surface whose normal there is `normal`;

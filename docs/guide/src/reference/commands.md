@@ -905,7 +905,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `operandi.workPlane.alignToView` | Aligns the work plane to the view through the camera target. Needs the window. | `operandi.workPlane.alignToView` |
 | `operandi.workPlane.edit [cx:number] [cy:number] [cz:number] [rx:number] [ry:number] [rz:number]` | Sets the work plane’s world centre in metres and its rotation in degrees (Y, then X, then Z). Six zeros restore automatic; bare opens the dialog. Needs the window. | `operandi.workPlane.edit 0 1 0 0 0 0` |
 | `operandi.workPlane.offset [axis:x\|y\|z] [distance:number]` | Moves the work plane along its own axis by the given distance in metres; bare opens the dialog. Needs the window. | `operandi.workPlane.offset y 1` |
-| `operandi.workPlane.offsetToSurface` | Moves the work plane origin to the surface under the pointer and keeps its orientation. Needs the window. | `operandi.workPlane.offsetToSurface` |
+| `operandi.workPlane.offsetToSurface` | Puts an untilted work plane, facing the axis nearest the view, at the depth of the surface under the pointer. Needs the window. | `operandi.workPlane.offsetToSurface` |
 | `operandi.workPlane.query` | Reads the work plane as JSON: automatic, or its centre and axes. Query: use `operandi.query`. | `operandi.workPlane.query` |
 | `operandi.workPlane.reset` | Puts the work plane back to automatic: it follows the view again, through the origin. Needs the window. | `operandi.workPlane.reset` |
 | `operandi.workPlane.rotate [axis:x\|y\|z] [degrees:number]` | Turns the work plane about its own axis by the given degrees, opposite to the Rotation fields; bare opens the dialog. Needs the window. | `operandi.workPlane.rotate x 90` |
