@@ -41,6 +41,35 @@ pub(crate) enum BoardAction {
 /// The board's right-click menu: Delete, Remove from Page and Hide on a
 /// box; Add, Add to Page and Show All on empty space (NE-06, NE-07, NE-12,
 /// NG-201).
+/// Split Output / Join Output on a free node whose output splits into
+/// parts (NG-28, plan 3.3): its parts show as rows at the box's bottom.
+fn split_output_item(
+    ui: &mut Ui,
+    board: &Board,
+    group: NodeId,
+    name: &str,
+    out: &mut Vec<BoardAction>,
+) {
+    use operandi_core::node_view_board::{shown_split, splits};
+    let Some(b) = board.get(name).filter(|b| splits(b, "out")) else {
+        return;
+    };
+    let split = !shown_split(b, "out");
+    let edit = NodeEdit::SetSplit {
+        port: format!("{name}.out"),
+        split,
+    };
+    let tip = format!(
+        "Show the output's parts (r g b, x y z...) as their own rows, to wire one part\n{}",
+        edit_line(group, &edit).unwrap_or_default()
+    );
+    let label = if split { "Split Output" } else { "Join Output" };
+    if ui.button(label).on_hover_text(tip).clicked() {
+        out.push(BoardAction::Edit(edit));
+        ui.close();
+    }
+}
+
 pub(crate) fn board_menu(
     response: &egui::Response,
     board: &Board,
@@ -74,6 +103,7 @@ pub(crate) fn board_menu(
                     out.push(BoardAction::Edit(NodeEdit::Hide(vec![name.clone()])));
                     ui.close();
                 }
+                split_output_item(ui, board, group, name, out);
                 // NG-153: Open goes into the level the box holds.
                 if let Some(layer) = crate::nodes::node_board_canvas::opens_level(tree, name)
                     && ui
@@ -345,7 +375,8 @@ pub(crate) fn board_values(
             if let Some(op) = tree.free_math_op(group, &b.name) {
                 math_operation_menu(ui, group, &b.name, op, out);
             }
-            for s in &b.inputs {
+            // A part row (plan 3.3) edits through its port's own value.
+            for s in b.inputs.iter().filter(|s| !s.name.contains('.')) {
                 let Value::Numbers(v) = &s.value else {
                     ui.horizontal(|ui| {
                         ui.label(&s.label);
@@ -450,9 +481,15 @@ pub(crate) fn edit_line(group: NodeId, edit: &NodeEdit) -> Option<String> {
             at[1].round()
         ),
         NodeEdit::Delete(n) => format!("operandi.nodes.delete {g} node:{}", list(n)),
-        NodeEdit::Connect { from, to, .. } => {
+        NodeEdit::Connect { from, output, to } => {
+            // A part of the output (plan 3.3) is named; `out` is the default.
+            let output = if output == "out" {
+                String::new()
+            } else {
+                format!(" output:{output}")
+            };
             format!(
-                "operandi.nodes.connect {g} from:{from} to:{}",
+                "operandi.nodes.connect {g} from:{from}{output} to:{}",
                 target_text(to)
             )
         }
@@ -477,6 +514,9 @@ pub(crate) fn edit_line(group: NodeId, edit: &NodeEdit) -> Option<String> {
         } => format!("operandi.nodes.setValue {g} node:{node} input:{input} value:{value}"),
         NodeEdit::SetOperation { node, op } => {
             format!("operandi.nodes.setOperation {g} node:{node} op:{op}")
+        }
+        NodeEdit::SetSplit { port, split } => {
+            format!("operandi.nodes.setSplit {g} port:{port} split:{split}")
         }
     })
 }

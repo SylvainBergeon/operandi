@@ -223,6 +223,18 @@ fn every_board_gesture_line_builds_the_same_edit() {
             node: "Math".into(),
             op: "max".into(),
         },
+        NodeEdit::SetSplit {
+            port: "Noise.out".into(),
+            split: true,
+        },
+        NodeEdit::Connect {
+            from: "Noise".into(),
+            output: "out.g".into(),
+            to: Target::Free {
+                node: "Mix".into(),
+                input: "fg.r".into(),
+            },
+        },
     ];
     for edit in edits {
         let line = edit_line(group, &edit).unwrap();

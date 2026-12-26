@@ -196,6 +196,12 @@
   frame 4: -
   frame 5: -
   selected None, pan (40.000, 40.000), zoom 1.0000
+## click a port's arrow splits it (NG-120)
+  frame 0: -
+  frame 1: -
+  frame 2: SetSplit { port: "Noise.amplitude", split: true }
+  frame 3: -
+  selected None, pan (40.000, 40.000), zoom 1.0000
 ## double-click a stub shows its box (NE-07)
   frame 0: -
   frame 1: -

@@ -258,6 +258,18 @@ Right-click empty space on a Material Group's board and open **Add > Value** for
 
 The colour maths (Add, Subtract, Multiply and Mix for colours) are under **Add > Color**. **Invert** (one minus a number) is under **Add > Value**.
 
+## Wiring one part of a colour (Material Groups)
+
+A colour, a UV or a vector splits into its parts: **r**, **g**, **b** (and **a**), **u** and **v**, or **x**, **y** and **z**. Use this to drive only the green of a colour, or to feed one part of a colour into a number.
+
+- Click the arrow (**▸**) before a colour or vector row, on a free node or a material, to show its parts as rows of their own under it. Click it again (**▾**) to show it whole.
+- For a free node's output, right-click the node and choose **Split Output**. Its parts show as rows at the bottom of the node. **Join Output** shows it whole again.
+- Wire a part like any row. A part takes and gives a number.
+- An input is driven either whole or by parts, never both. Wiring the whole row removes its part wires, and wiring a part removes the whole wire. Parts with no wire keep the row's own value.
+- Showing a port split or whole never changes the render, and each change is one undo step. A port with a wired part shows split until you choose otherwise.
+
+The material is still saved as standard MaterialX, so other MaterialX tools read it: each wired part goes through an `extract` or `combine` node. A texture layer's settings and a kit's ports take whole wires only.
+
 ## Kit nodes (Material Groups)
 
 A renderer kit can add **node kinds**, such as a texture its renderer draws. Each one is a layer in the Material Group's Shader Tree (add it from the kit's menu), and on the board it is a box with an output and no mixing node. Drag from its output onto a row of another kit layer that takes that type, such as a kit material's **Base**: the kit's renderer then reads the node there. Rows only take wires of their own type, and the board refuses a wire that would make a loop. Each wire is one undo step.

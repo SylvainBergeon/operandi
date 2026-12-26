@@ -680,6 +680,14 @@ fn scripts() -> Vec<(&'static str, Script)> {
                 )
             },
         ),
+        ("click a port's arrow splits it (NG-120)", |r, l| {
+            click(
+                r,
+                l,
+                PointerButton::Primary,
+                input(0., 0., 0) + vec2(13., 0.),
+            )
+        }),
         ("double-click a stub shows its box (NE-07)", |r, l| {
             double_click(r, l, input(260., 200., 0) - vec2(24., 0.))
         }),
@@ -1020,4 +1028,73 @@ fn ng90b_the_board_shows_family_stripes_type_icons_and_type_coloured_wires() {
     // Noise → the layer: a value wire, orange.
     let wire = m.wires.iter().find(|w| w.from.node.0 == "Noise").unwrap();
     assert_eq!(wire.colour, ORANGE);
+}
+
+/// Plan 3.3 (NG-121, NG-29): a split port's parts are rows of their own,
+/// indented under it; a split output's parts sit under the inputs and
+/// start wires of a number type; a wire from one becomes a part wire.
+#[test]
+fn ng121_split_ports_show_part_rows_and_wire_from_a_part() {
+    use crate::node_canvas::events::WireDrop;
+    use crate::node_canvas::model::{PortDrag, PortRef, Side};
+    let (mut tree, group) = scene(&[]);
+    for port in ["Noise.out", "Multiply.in2"] {
+        tree.edit_nodes(
+            group,
+            NodeEdit::SetSplit {
+                port: port.into(),
+                split: true,
+            },
+        )
+        .unwrap();
+    }
+    let board = tree.page_board(group).unwrap();
+    let model = crate::nodes::node_board_canvas::board_model(&board, None);
+    let noise = model.boxes.iter().find(|b| b.id.0 == "Noise").unwrap();
+    let noise_box = board.get("Noise").unwrap();
+    let inputs = noise_box.inputs.len();
+    let g = noise.port("out.g", Side::Output).unwrap();
+    assert_eq!(g.label.as_deref(), Some("g"));
+    assert_eq!(g.drag, PortDrag::StartWire);
+    // Under the inputs: rows inputs, inputs + 1, inputs + 2.
+    assert_eq!(g.y, crate::nodes::node_board_canvas::row_y(inputs + 1));
+    assert_eq!(
+        noise.rect[3],
+        crate::nodes::node_board_canvas::box_height(noise_box)
+    );
+    let multiply = model.boxes.iter().find(|b| b.id.0 == "Multiply").unwrap();
+    let in2 = multiply.port("in2", Side::Input).unwrap();
+    assert!(
+        in2.label.as_deref().unwrap().starts_with('▾'),
+        "{:?}",
+        in2.label
+    );
+    let part = multiply.port("in2.r", Side::Input).unwrap();
+    assert_eq!(part.label.as_deref(), Some("    r"));
+    // A part output fits a part input; the drop names both parts.
+    let from = PortRef::new("Noise", "out.g", Side::Output);
+    let to = PortRef::new("Multiply", "in2.r", Side::Input);
+    assert!(crate::nodes::node_board_canvas::accepts(
+        &board, &tree, group, &from, &to
+    ));
+    let action = crate::nodes::node_board_canvas::wire_action(
+        &board,
+        &from,
+        None,
+        &WireDrop::Compatible { to },
+    );
+    let Some(BoardAction::Edit(edit)) = action else {
+        panic!("no edit");
+    };
+    assert_eq!(
+        edit,
+        NodeEdit::Connect {
+            from: "Noise".into(),
+            output: "out.g".into(),
+            to: Target::Free {
+                node: "Multiply".into(),
+                input: "in2.r".into(),
+            },
+        }
+    );
 }
