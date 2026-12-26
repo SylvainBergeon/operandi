@@ -67,7 +67,7 @@ pub(super) const COMMANDS: &[Entry] = &[
         ])
         .args(&[arg("group", INT, N), arg("node", TEXT, N)])
         .undo(),
-    script("operandi.nodes.connect", Shading, "Wires a free node's output into a free node's input or a Material layer's channel, which it then drives (NE-03). Either end may name one part of a colour or vector (out.x, Mix.fg.r); an input is driven whole or by parts, never both (NG-29a). One undo step.")
+    script("operandi.nodes.connect", Shading, "Wires a free node's output into a free node's input or a Material layer's channel, which it then drives (NE-03). Either end may name one part of a colour or vector (out.x, Mix.fg.r); a whole wire replaces the part wires at its ends, and a part takes no wire while its port has a whole one there (NG-29a). One undo step.")
         .operandi()
         .headless("Wire a free node into <node>.<input> or layer:<id>.<channel>, or one part of it (.r, .u, .x...); the input's own value is kept but stops applying.", &[
             jreq("group", "integer", "The Material Group's layer id."),
@@ -86,11 +86,11 @@ pub(super) const COMMANDS: &[Entry] = &[
         ])
         .args(&[arg("group", INT, N), arg("node", TEXT, N)])
         .undo(),
-    script("operandi.nodes.disconnect", Shading, "Removes the wire into an input: its own value applies again (NE-03). One undo step.")
+    script("operandi.nodes.disconnect", Shading, "Removes the wire into an input: its own value applies again (NE-03). Several inputs, comma-separated, are one undo step (NG-184a).")
         .operandi()
-        .headless("Remove the wire into <node>.<input> or layer:<id>.<channel>.", &[
+        .headless("Remove the wires into one or more inputs.", &[
             jreq("group", "integer", "The Material Group's layer id."),
-            jreq("to", "string", "<node>.<input> or layer:<id>.<channel>."),
+            jreq("to", "string", "<node>.<input> or layer:<id>.<channel>, comma-separated for several."),
         ])
         .args(&[arg("group", INT, N), arg("to", TEXT, N)])
         .undo(),

@@ -98,6 +98,31 @@ impl Board {
     pub fn get(&self, name: &str) -> Option<&NodeBox> {
         self.boxes.iter().find(|b| b.name == name)
     }
+
+    /// Why input `port` of box `node` takes no wire: it is a part of a port
+    /// that has a whole wire (NG-29a). `None` when it may be wired.
+    pub fn input_part_refusal(&self, node: &str, port: &str) -> Option<String> {
+        let whole = parts::split(port).1.map(|_| parts::split(port).0)?;
+        let blocked = |l: &Link| !l.locked && l.to == node && l.input == whole;
+        self.links.iter().any(blocked).then(|| {
+            let label = |name: &str| {
+                self.get(node)
+                    .and_then(|b| b.input(name)?.target.as_ref())
+                    .map_or(name.to_string(), ShaderTree::target_label)
+            };
+            parts::under_whole(&label(port), &label(whole))
+        })
+    }
+
+    /// [`Board::input_part_refusal`] for an output's part.
+    pub fn output_part_refusal(&self, node: &str, port: &str) -> Option<String> {
+        let whole = parts::split(port).1.map(|_| parts::split(port).0)?;
+        let blocked = |l: &Link| !l.locked && l.from == node && l.output == whole;
+        self.links
+            .iter()
+            .any(blocked)
+            .then(|| parts::under_whole(&format!("{node} {port}"), &format!("{node} {whole}")))
+    }
 }
 
 /// The channels a Material box shows: the common ones, plus any that

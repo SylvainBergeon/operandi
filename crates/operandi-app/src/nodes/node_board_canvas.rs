@@ -8,6 +8,7 @@
 //! decisions D1-D8 name the canvas options that keep them so.
 use crate::node_canvas::canvas::{BoxFrame, CanvasInput, CanvasOutput, show_with_box_extras};
 use crate::node_canvas::events::{CanvasEvent, WireDrop};
+use crate::node_canvas::marking::CanvasTool;
 use crate::node_canvas::model::{
     BoxId, CanvasBox, CanvasModel, DotShape, Interaction, Port, PortDrag, PortRef, Side, Stub, Wire,
 };
@@ -21,10 +22,12 @@ use crate::nodes::material_look;
 use crate::nodes::node_edit_ui::{BoardAction, BoardState, board_menu, box_value};
 use crate::nodes::node_material_ui::GraphWindow;
 use crate::theme;
-use eframe::egui::{Align2, FontId, Key, Modifiers, Painter, Pos2, Rect, Stroke, Ui, pos2, vec2};
+use eframe::egui::{
+    Align2, Color32, FontId, Key, Modifiers, Painter, Pos2, Rect, Stroke, Ui, pos2, vec2,
+};
 use operandi_core::kit_links;
 use operandi_core::node_view::{self, NodeEdit, Target};
-use operandi_core::node_view_board::{Board, NodeBox, Role, Socket, Value};
+use operandi_core::node_view_board::{Board, Link, NodeBox, Role, Socket, Value};
 use operandi_core::shader_tree::{NodeId, NodeKind, ShaderTree};
 
 /// A box's width, in page units.
@@ -92,6 +95,8 @@ const DIM: f32 = 0.45;
 const FILL_MIN: f32 = 0.8;
 /// Theme tints (gamma multipliers).
 const UNTARGETED_PORT: f32 = 0.4;
+/// A part's dot while its port has a whole wire on that side (NG-123).
+const BLOCKED_PART: f32 = 0.35;
 const INPUT_LABEL: f32 = 0.85;
 const OUTPUT_LABEL: f32 = 0.6;
 const VALUE_TEXT: f32 = 0.6;
@@ -134,6 +139,10 @@ pub(crate) fn board_canvas(
     for b in &mut model.boxes {
         b.opens = opens_level(tree, &b.id.0).is_some();
     }
+    for wire in &mut model.wires {
+        let link = link_of(board, &wire.id);
+        wire.selected = link.is_some() && link == w.board.selected_wire.as_ref();
+    }
     let now = ui.input(|i| i.time);
     if let Some(slide) = &w.board.slide {
         if slide.apply(&mut model, now) {
@@ -157,7 +166,7 @@ pub(crate) fn board_canvas(
         style: &style,
         nav: &SimpleNav,
         accepts: &accepts,
-        tool: None,
+        tool: w.board.cut_armed.then_some(CanvasTool::Cut),
         outside_wire: None,
         pinned: None,
     };
@@ -171,7 +180,7 @@ pub(crate) fn board_canvas(
     w.pan = view.pan;
     w.zoom = view.zoom;
     let moving = moving_box(&w.canvas, &shown);
-    act_on_events(board, &mut w.board, &shown.events, out);
+    act_on_events(board, tree, group, &mut w.board, &shown.events, out);
     if let Some((name, at)) = moving {
         out.push(BoardAction::Edit(NodeEdit::Move {
             places: vec![(name, [f64::from(at[0]), f64::from(at[1])])],
@@ -180,7 +189,11 @@ pub(crate) fn board_canvas(
         w.board.moved = true;
     }
     out.append(&mut cell_actions);
-    keys(ui, &style, &shown, &w.board, out);
+    // Esc over the board puts the cut line away (NG-184a).
+    if shown.response.hovered() && ui.input(|i| i.key_pressed(Key::Escape)) {
+        w.board.cut_armed = false;
+    }
+    keys(ui, &style, &shown, (board, tree, group), &w.board, out);
     board_menu(&shown.response, board, tree, group, &w.board, out);
     // NG-124: a port split or joined this frame slides its rows from
     // where they are now.
@@ -310,6 +323,8 @@ pub(crate) fn board_style() -> CanvasStyle {
         port_pick: PortPick::OutputsFirst,
         drag_hit: DragHit::Started,
         edit_any_button: true,
+        // The cut line, as on the rig (NG-184a); right-drag still moves.
+        middle_cuts: true,
         drops_other_side: true,
         stub: StubStyle::Tail { length: STUB_TAIL },
         stub_hit: scaled(STUB_HIT),
@@ -468,7 +483,7 @@ fn board_box(board: &Board, b: &NodeBox, at: Pos2, selected: bool) -> CanvasBox 
         .outputs
         .iter()
         .enumerate()
-        .map(|(k, name)| output_port(b, output_row(b, k, name), name));
+        .map(|(k, name)| output_port(board, b, output_row(b, k, name), name));
     CanvasBox {
         display: Default::default(),
         raised: false,
@@ -515,8 +530,14 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
     let parts_only = operandi_core::node_view_board::splits(b, &s.name)
         && !operandi_core::node_view_board::shown_split(b, &s.name)
         && !s.driven;
+    // A part under a whole wire takes none (NG-29a). One an older file
+    // wired anyway still lifts, so it can be cut.
+    let blocked = board.input_part_refusal(&b.name, &s.name);
     let drag = match (link, &s.target) {
         (Some(_), Some(_)) if parts_only => PortDrag::StartWire,
+        (None, Some(_)) if blocked.is_some() => {
+            PortDrag::Refuse(blocked.clone().unwrap_or_default())
+        }
         (Some(l), Some(_)) if !l.locked => PortDrag::LiftWire {
             from: PortRef::new(l.from.clone(), l.output.clone(), Side::Output),
         },
@@ -532,6 +553,7 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
             DotShape::Circle,
         ),
     };
+    let colour = part_colour(colour, blocked.is_some());
     Port {
         shape,
         name: s.name.clone(),
@@ -549,14 +571,29 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
     }
 }
 
+/// A port's colour: faded for a part that takes no wire (NG-123).
+fn part_colour(colour: Color32, blocked: bool) -> Color32 {
+    if blocked {
+        colour.gamma_multiply(BLOCKED_PART)
+    } else {
+        colour
+    }
+}
+
 /// An output row: named only on a box with no inputs. Only a free node's
 /// or a kit node's `out` starts wires (#1412); a layer's refuses. Only
 /// those outputs take a wire drawn from an input (NG-180); a wire never
 /// lands on its own side (`drops_other_side`, D2).
-pub(crate) fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
+pub(crate) fn output_port(board: &Board, b: &NodeBox, k: usize, name: &str) -> Port {
     // A part of a free node's output (`out.x`, plan 3.3) starts wires too.
     let (port, part) = operandi_core::nodes::material_parts::split(name);
+    let blocked = board.output_part_refusal(&b.name, name);
+    let takes_drops = port == OUT && b.output_type.is_some();
     let drag = match (port, &b.output_type) {
+        // A part of an output that feeds a whole wire (NG-29a).
+        (OUT, Some(_)) if blocked.is_some() => {
+            PortDrag::Refuse(blocked.clone().unwrap_or_default())
+        }
         (OUT, Some(_)) => PortDrag::StartWire,
         (OUT, None) => PortDrag::Refuse(ONLY_FREE_OUTPUTS.into()),
         _ => PortDrag::None,
@@ -568,6 +605,7 @@ pub(crate) fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
         None => b.output_type.as_deref().unwrap_or(""),
     };
     let (colour, shape) = material_look::port_look(ty);
+    let colour = part_colour(colour, blocked.is_some());
     Port {
         shape,
         name: name.to_string(),
@@ -579,7 +617,8 @@ pub(crate) fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
         },
         label_colour: Some(theme::text().gamma_multiply(OUTPUT_LABEL * fade(b))),
         colour,
-        drops_ignored: !matches!(drag, PortDrag::StartWire),
+        // A blocked part refuses a drop with its reason.
+        drops_ignored: !takes_drops,
         drag,
         removable: false,
         declared: false,
@@ -665,6 +704,9 @@ pub(crate) fn accepts(
     let Some(target) = socket(board, to).and_then(|s| s.target.as_ref()) else {
         return false;
     };
+    if part_refusal(board, from, to).is_some() {
+        return false;
+    }
     let ty = match operandi_core::nodes::material_parts::split(&from.port).1 {
         Some(_) => "float".to_string(),
         None => board
@@ -691,9 +733,19 @@ pub(crate) fn accepts(
         && kit_links::target_box(target) != from.node.0
 }
 
+/// Why a wire can't join these two ends because one is a part of a port
+/// with a whole wire (NG-29a).
+fn part_refusal(board: &Board, from: &PortRef, to: &PortRef) -> Option<String> {
+    board
+        .input_part_refusal(&to.node.0, &to.port)
+        .or_else(|| board.output_part_refusal(&from.node.0, &from.port))
+}
+
 /// The board's actions for this frame's canvas events.
 fn act_on_events(
     board: &Board,
+    tree: &ShaderTree,
+    group: NodeId,
     state: &mut BoardState,
     events: &[CanvasEvent],
     out: &mut Vec<BoardAction>,
@@ -702,12 +754,19 @@ fn act_on_events(
         match event {
             CanvasEvent::MoveStarted { id, .. } => {
                 state.selected = Some(id.0.clone());
+                state.selected_wire = None;
                 state.moved = false;
             }
             CanvasEvent::WireDropped { from, lifted, drop } => {
                 out.extend(wire_action(board, from, lifted.as_ref(), drop));
             }
-            CanvasEvent::Clicked(hits) => state.selected = hits.node.as_ref().map(|n| n.0.clone()),
+            CanvasEvent::Clicked(hits) => {
+                state.selected = hits.node.as_ref().map(|n| n.0.clone());
+                // A wire alone under the click selects it (NG-160).
+                let alone = hits.node.is_none() && hits.port.is_none();
+                let wire = hits.wire.as_deref().filter(|_| alone);
+                state.selected_wire = wire.and_then(|w| link_of(board, w)).cloned();
+            }
             CanvasEvent::DoubleClicked(hits) => {
                 if let Some(name) = &hits.stub {
                     // A hidden box shows again; one taken off the page
@@ -730,6 +789,7 @@ fn act_on_events(
                 let on = hits.node.as_ref().map(|n| n.0.clone());
                 if let Some(n) = &on {
                     state.selected = Some(n.clone());
+                    state.selected_wire = None;
                 }
                 state.menu = Some((on, *page));
             }
@@ -739,16 +799,74 @@ fn act_on_events(
             CanvasEvent::BoxMoved { .. }
             | CanvasEvent::MoveEnded { .. }
             | CanvasEvent::DeleteKey { .. } => {}
+            CanvasEvent::Cut { wires } => {
+                state.cut_armed = false;
+                state.selected_wire = None;
+                let links: Vec<&Link> = wires.iter().filter_map(|w| link_of(board, w)).collect();
+                out.extend(cut_action(board, tree, group, &links));
+            }
             // The board has no selection tool or group moves yet (node
             // graph 1.6, One Schematic step 5B: the rig level first).
-            CanvasEvent::Marked { .. }
-            | CanvasEvent::Cut { .. }
-            | CanvasEvent::MovedWith { .. } => {}
+            CanvasEvent::Marked { .. } | CanvasEvent::MovedWith { .. } => {}
             // The board's ports aren't removable (NG-128b is the rig's).
             CanvasEvent::RemovePort(_) => {}
             // The board has no resizable boxes (notes are the rig's, NG-184c).
             CanvasEvent::Resized { .. } | CanvasEvent::ElbowMoved { .. } => {}
         }
+    }
+}
+
+/// The link a canvas wire stands for (`board_wires` numbers them).
+fn link_of<'b>(board: &'b Board, wire: &str) -> Option<&'b Link> {
+    board.links.get(wire.parse::<usize>().ok()?)
+}
+
+/// The inputs a drawn link's wires drive: the row's own wire, or, on a
+/// port shown whole with its parts wired, the part wires gathered there
+/// from the same output (NG-122).
+fn link_targets(board: &Board, tree: &ShaderTree, group: NodeId, l: &Link) -> Vec<Target> {
+    let split = operandi_core::nodes::material_parts::split;
+    let row = board.get(&l.to).and_then(|b| b.input(&l.input));
+    let (Some(target), Some(nodes)) =
+        (row.and_then(|s| s.target.as_ref()), tree.group_nodes(group))
+    else {
+        return vec![];
+    };
+    if nodes.wire_into(target).is_some() {
+        return vec![target.clone()];
+    }
+    let from_here = |output: &str| output == l.output || split(output).0 == l.output;
+    nodes
+        .wires
+        .iter()
+        .filter(|w| w.from == l.from && from_here(&w.output))
+        .filter(|w| node_view::split_target(&w.to).0 == *target)
+        .map(|w| w.to.clone())
+        .collect()
+}
+
+/// Cuts `links` in one undo step (NG-184, NG-184a). The stack's wires are
+/// locked (NE-05): they stay, and with nothing else to cut the board says
+/// why. A line that crossed nothing does nothing.
+pub(crate) fn cut_action(
+    board: &Board,
+    tree: &ShaderTree,
+    group: NodeId,
+    links: &[&Link],
+) -> Option<BoardAction> {
+    let mut targets: Vec<Target> = Vec::new();
+    for l in links.iter().filter(|l| !l.locked) {
+        for t in link_targets(board, tree, group, l) {
+            if !targets.contains(&t) {
+                targets.push(t);
+            }
+        }
+    }
+    match targets.len() {
+        0 if links.is_empty() => None,
+        0 => Some(BoardAction::Refused(MIXING_LOCKED.into())),
+        1 => Some(BoardAction::Edit(NodeEdit::Disconnect(targets.remove(0)))),
+        _ => Some(BoardAction::Edit(NodeEdit::Cut(targets))),
     }
 }
 
@@ -780,13 +898,19 @@ pub(crate) fn wire_action(
                 to: target(input)?,
             }))
         }
-        WireDrop::Incompatible { .. } => Some(BoardAction::Refused(TYPES_DONT_FIT.into())),
+        WireDrop::Incompatible { to } => {
+            let why = output_first(from, to).and_then(|(o, i)| part_refusal(board, o, i));
+            Some(BoardAction::Refused(
+                why.unwrap_or_else(|| TYPES_DONT_FIT.into()),
+            ))
+        }
         WireDrop::Empty => Some(BoardAction::Edit(NodeEdit::Disconnect(target(lifted?)?))),
         WireDrop::Unchanged | WireDrop::Cancelled(_) => None,
     }
 }
 
-/// Delete and Backspace delete the selected box, Shift+Delete takes it off
+/// Delete and Backspace cut the selected wire (NG-184) or delete the
+/// selected box, Shift+Delete takes it off
 /// the page and H hides it (NG-200..202, NG-240; NE-12), taken
 /// after the value cells so a field being typed in keeps its keys. The
 /// pointer picks who gets them (MN-08.2): over a 3D view they delete its
@@ -795,6 +919,7 @@ fn keys(
     ui: &mut Ui,
     style: &CanvasStyle,
     shown: &CanvasOutput,
+    (board, tree, group): (&Board, &ShaderTree, NodeId),
     state: &BoardState,
     out: &mut Vec<BoardAction>,
 ) {
@@ -811,7 +936,12 @@ fn keys(
             | i.consume_key(Modifiers::NONE, Key::Backspace);
         (remove, delete, i.consume_key(Modifiers::NONE, Key::H))
     });
-    if let Some(name) = state.selected.clone() {
+    let wire = state.selected_wire.as_ref();
+    if let Some(link) = wire.filter(|l| board.links.contains(l)) {
+        if delete {
+            out.extend(cut_action(board, tree, group, &[link]));
+        }
+    } else if let Some(name) = state.selected.clone() {
         if remove {
             out.push(BoardAction::Edit(NodeEdit::RemoveFromPage(vec![name])));
         } else if delete {

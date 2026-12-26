@@ -21,3 +21,6 @@
   under their port (`under_their_port`) and indents them. Tests:
   core `ng122_*`, `ng270_extract_and_combine_read_back_as_part_wires`;
   app `ng124_*`, `ng270_part_rows_sit_under_their_port`.
+  Merged with #2522's NG-29a change: part dots under a whole wire are
+  faded and refuse, and cutting the wire gathered on a port shown whole
+  cuts its part wires.

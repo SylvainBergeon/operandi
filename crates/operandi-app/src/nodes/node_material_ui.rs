@@ -576,6 +576,8 @@ impl Operandi {
         let mut actions = Vec::new();
         let values_id = self.schematic_salt("node-graph-values");
         let w = &mut self.graph_window;
+        // X arms the cut line for whichever level the Schematic shows.
+        w.board.cut_armed = self.schematic.cut_armed;
         egui::SidePanel::right(values_id)
             .default_width(240.)
             .resizable(true)
@@ -594,6 +596,7 @@ impl Operandi {
             .show_inside(ui, |ui| {
                 crate::node_edit_ui::board_canvas(ui, &board, &tree, group, w, &mut actions);
             });
+        self.schematic.cut_armed = self.graph_window.board.cut_armed;
         self.apply_board_actions(group, actions);
     }
 }

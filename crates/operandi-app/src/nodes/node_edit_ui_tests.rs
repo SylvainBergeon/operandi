@@ -205,6 +205,16 @@ fn every_board_gesture_line_builds_the_same_edit() {
             node: "Mix".into(),
             input: "fg".into(),
         }),
+        NodeEdit::Cut(vec![
+            Target::Free {
+                node: "Mix".into(),
+                input: "fg.r".into(),
+            },
+            Target::Layer {
+                layer: MATERIAL,
+                channel: "diffuse_color".into(),
+            },
+        ]),
         NodeEdit::Delete(vec!["Noise".into(), layer_name(MATERIAL)]),
         NodeEdit::Hide(vec!["Noise".into()]),
         NodeEdit::Show(vec!["Noise".into()]),

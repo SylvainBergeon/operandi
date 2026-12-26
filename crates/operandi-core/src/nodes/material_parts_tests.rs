@@ -181,11 +181,59 @@ fn ng29a_an_input_is_driven_whole_or_by_parts() {
             format!("layer:{MATERIAL}.diffuse_color")
         )]
     );
-    // ...and a part wire replaces the whole one, in one undo step.
-    connect(&mut e, group, &k, "out", channel("diffuse_color.g")).unwrap();
+    // ...in one undo step whose name says which.
+    let label = e.history.undo.last().unwrap().label.clone();
+    assert!(label.contains("replaces"), "{label}");
+    assert!(label.contains("Diffuse Color r"), "{label}");
+    assert!(label.contains("Diffuse Color b"), "{label}");
+    // Under the whole wire a part takes none, with the reason.
+    let steps = e.history.undo.len();
+    let why = connect(&mut e, group, &k, "out", channel("diffuse_color.g"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        why.contains("Diffuse Color g is part of Diffuse Color"),
+        "{why}"
+    );
     assert_eq!(wires(&e, group).len(), 1);
-    e.dispatch(Command::Undo).unwrap();
     assert_eq!(wires(&e, group)[0].0, colour);
+    assert_eq!(e.history.undo.len(), steps);
+    // Undo brings the part wires back; with the whole wire cut, parts wire.
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(wires(&e, group).len(), 2);
+    e.dispatch(Command::Redo).unwrap();
+    nodes(&mut e, group, NodeEdit::Disconnect(to)).unwrap();
+    connect(&mut e, group, &k, "out", channel("diffuse_color.g")).unwrap();
+}
+
+#[test]
+fn ng29a_an_output_feeds_whole_or_by_parts() {
+    let (mut e, group) = editor();
+    let colour = constant(&mut e, group, "color3", "0.1, 0.2, 0.3");
+    let blend = add(&mut e, group, "mix", "color3");
+    connect(&mut e, group, &colour, "out.b", input(&blend, "mix")).unwrap();
+    // A whole wire from the output replaces its part wires and says so.
+    connect(&mut e, group, &colour, "out", input(&blend, "fg")).unwrap();
+    let w = wires(&e, group);
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0].1, "out");
+    let label = e.history.undo.last().unwrap().label.clone();
+    assert!(label.contains("replaces"), "{label}");
+    assert!(label.contains("out.b"), "{label}");
+    // Then its parts feed nothing.
+    let why = connect(&mut e, group, &colour, "out.b", input(&blend, "mix"))
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("out.b is part of"), "{why}");
+    assert_eq!(wires(&e, group), w);
+    // A second whole wire from it is fine.
+    connect(&mut e, group, &colour, "out", input(&blend, "bg")).unwrap();
+    assert_eq!(wires(&e, group).len(), 2);
+    let board = e.scene.shader_tree.board(group).unwrap();
+    assert!(board.output_part_refusal(&colour, "out.b").is_some());
+    assert!(board.output_part_refusal(&colour, "out").is_none());
+    assert!(board.input_part_refusal(&blend, "fg.r").is_some());
+    assert!(board.input_part_refusal(&blend, "fg").is_none());
 }
 
 #[test]
@@ -373,4 +421,24 @@ fn ng122_a_port_lists_its_wired_parts_and_their_drivers() {
         ]
     );
     assert!(g.part_drivers(&input(&blend, "bg"), "color3").is_empty());
+}
+
+/// NG-184a: a cut line takes several wires in one undo step, or none.
+#[test]
+fn ng184a_several_wires_are_cut_in_one_step() {
+    let (mut e, group) = editor();
+    let k = constant(&mut e, group, "float", "0.5");
+    for part in ["diffuse_color.r", "diffuse_color.g"] {
+        connect(&mut e, group, &k, "out", channel(part)).unwrap();
+    }
+    let both = vec![channel("diffuse_color.r"), channel("diffuse_color.g")];
+    // One that isn't wired: nothing is cut.
+    let wrong = vec![channel("diffuse_color.r"), channel("diffuse_color.b")];
+    assert!(nodes(&mut e, group, NodeEdit::Cut(wrong)).is_err());
+    assert_eq!(wires(&e, group).len(), 2);
+    nodes(&mut e, group, NodeEdit::Cut(both)).unwrap();
+    assert!(wires(&e, group).is_empty());
+    assert_eq!(e.history.undo.last().unwrap().label, "Cut 2 Wires");
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(wires(&e, group).len(), 2);
 }

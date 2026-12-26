@@ -644,8 +644,9 @@ sizes are *provisional* and belong to the theme, not to this page.
   small badge beside the dot names the driven parts (`x z`). Hovering the
   badge lists each part and its driver.
 - **NG-123** **Decomposed with a whole wire** (NG-29b): the wire ends on
-  the header row's dot; the component rows show their values faded and no
-  dots of their own are filled, so it's clear the whole value drives them.
+  the header row's dot; the component rows' dots on that side are
+  **faded** (an input's values greyed, NG-95): they take no wire while the whole
+  wire is there (NG-29a), so it's clear the whole value drives them.
 - **NG-124** Switching between composed and decomposed **animates the
   rows** open or closed (short, under 150 ms) and keeps the node's top-left
   corner in place, so nothing jumps under the pointer. (A node expanded by
