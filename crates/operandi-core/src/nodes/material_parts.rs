@@ -63,6 +63,14 @@ pub fn end_type(port_ty: &str, part: Option<&str>, port: &str) -> crate::Result<
     }
 }
 
+/// Why `part` takes no wire while `whole`, its port, has a whole one on
+/// that side (NG-29a).
+pub fn under_whole(part: &str, whole: &str) -> String {
+    format!(
+        "{part} is part of {whole}, which has a whole wire on that side: cut it to wire its parts"
+    )
+}
+
 fn index(ty: &str, part: &str) -> Option<usize> {
     parts(ty)?.iter().position(|p| *p == part)
 }

@@ -113,7 +113,17 @@ pub fn script_command(e: &Editor, name: &str, a: &Map<String, Value>) -> Result<
             to: parse_target(text(a, "to")?)?,
         },
         "operandi.nodes.delete" => NodeEdit::Delete(names(a)?),
-        "operandi.nodes.disconnect" => NodeEdit::Disconnect(parse_target(text(a, "to")?)?),
+        "operandi.nodes.disconnect" => {
+            let mut targets = text(a, "to")?
+                .split(',')
+                .map(|t| parse_target(t.trim()))
+                .collect::<Result<Vec<_>>>()?;
+            if targets.len() == 1 {
+                NodeEdit::Disconnect(targets.remove(0))
+            } else {
+                NodeEdit::Cut(targets)
+            }
+        }
         "operandi.nodes.hide" => NodeEdit::Hide(names(a)?),
         "operandi.nodes.show" => NodeEdit::Show(names(a)?),
         "operandi.nodes.showAll" => NodeEdit::ShowAll,

@@ -478,6 +478,9 @@ pub enum NodeEdit {
     },
     /// Remove the wire into `to`: its own value applies again.
     Disconnect(Target),
+    /// Remove the wires into several inputs in one step (a cut line,
+    /// NG-184a).
+    Cut(Vec<Target>),
     /// A free node's input value (MaterialX text). `continuing` folds a
     /// drag into one step.
     SetValue {
@@ -660,6 +663,7 @@ impl ShaderTree {
                 self.connect_wire(group, &mut g, from, output, to)?
             }
             NodeEdit::Disconnect(to) => disconnect_wire(&mut g, &to)?,
+            NodeEdit::Cut(targets) => cut_wires(&mut g, &targets)?,
             NodeEdit::SetValue {
                 node,
                 input,
@@ -771,12 +775,42 @@ impl ShaderTree {
         if into == from || reaches(g, &into, &from) {
             return Err("That wire would make a loop".into());
         }
-        let label = format!("Connect {from} > {}", Self::target_label(&to));
-        // NG-29a: an input is driven whole or by parts, never both.
+        // NG-29a: under a whole wire, a port's parts take none on that side.
+        if part.is_some() && g.wires.iter().any(|w| w.to == whole) {
+            return Err(parts::under_whole(
+                &Self::target_label(&to),
+                &Self::target_label(&whole),
+            ));
+        }
+        let from_whole = |w: &Wire| w.from == from && w.output == out_port;
+        if out_part.is_some() && g.wires.iter().any(from_whole) {
+            return Err(parts::under_whole(
+                &format!("{from} {output}"),
+                &format!("{from} {out_port}"),
+            ));
+        }
+        // A whole wire replaces the part wires at both its ends.
+        let mut replaced = Vec::new();
         g.wires.retain(|w| {
-            let (b, p) = split_target(&w.to);
-            w.to != to && !(b == whole && (part.is_none() || p.is_none()))
+            let (base, p) = split_target(&w.to);
+            let (w_port, w_part) = parts::split(&w.output);
+            let into_part = part.is_none() && p.is_some() && base == whole;
+            let from_part =
+                out_part.is_none() && w_part.is_some() && w.from == from && w_port == out_port;
+            if into_part || from_part {
+                replaced.push(format!(
+                    "{} {} > {}",
+                    w.from,
+                    w.output,
+                    Self::target_label(&w.to)
+                ));
+            }
+            w.to != to && !into_part && !from_part
         });
+        let mut label = format!("Connect {from} > {}", Self::target_label(&to));
+        if !replaced.is_empty() {
+            label.push_str(&format!(" (replaces {})", replaced.join(", ")));
+        }
         g.wires.push(Wire { from, output, to });
         Ok(label)
     }
@@ -1082,6 +1116,21 @@ fn disconnect_wire(g: &mut GroupNodes, to: &Target) -> crate::Result<String> {
     }
     g.wires.retain(|w| w.to != *to);
     Ok(format!("Disconnect {}", ShaderTree::target_label(to)))
+}
+
+/// [`NodeEdit::Cut`]: every wire named goes, or none does.
+fn cut_wires(g: &mut GroupNodes, targets: &[Target]) -> crate::Result<String> {
+    if targets.is_empty() {
+        return Err("No wires to cut".into());
+    }
+    let mut label = String::new();
+    for to in targets {
+        label = disconnect_wire(g, to)?;
+    }
+    Ok(match targets.len() {
+        1 => label,
+        n => format!("Cut {n} Wires"),
+    })
 }
 
 /// [`NodeEdit::SetValue`]: a free node's input value.

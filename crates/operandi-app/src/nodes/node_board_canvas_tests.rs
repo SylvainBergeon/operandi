@@ -368,6 +368,11 @@ fn output(x: f32, y: f32) -> Pos2 {
     at(x + 190., y + 35.)
 }
 
+/// The middle of the wire from Noise to the layer's first row.
+fn on_noise_wire() -> Pos2 {
+    output(0., 0.) + (input(260., 0., 0) - output(0., 0.)) * 0.5
+}
+
 /// Multiply's header: inside the box, clear of ports and value fields.
 fn on_multiply() -> Pos2 {
     at(260. + 95., 200. + 10.)
@@ -496,7 +501,7 @@ fn scripts() -> Vec<(&'static str, Script)> {
             l.frame(r, vec![button(p, PointerButton::Primary, false)]);
             l.frame(r, vec![]);
         }),
-        ("middle-drag a box (D1)", |r, l| {
+        ("middle-drag across a box cuts no wire (NG-184a)", |r, l| {
             drag(
                 r,
                 l,
@@ -514,14 +519,26 @@ fn scripts() -> Vec<(&'static str, Script)> {
                 on_multiply() + vec2(40., -30.),
             )
         }),
-        ("middle-drag a free output (D1)", |r, l| {
-            drag(
-                r,
-                l,
-                PointerButton::Middle,
-                output(0., 0.),
-                input(260., 200., 1),
-            )
+        ("middle-drag across wires cuts them (NG-184a)", |r, l| {
+            drag(r, l, PointerButton::Middle, at(225., -20.), at(225., 150.))
+        }),
+        ("X then a left-drag cuts, once (NG-184a)", |r, l| {
+            r.w.board.cut_armed = true;
+            drag(r, l, PointerButton::Primary, at(225., -20.), at(225., 150.));
+            l.0.push(format!("  armed {}", r.w.board.cut_armed));
+        }),
+        (
+            "middle-drag across a locked wire refuses (NE-05)",
+            |r, l| drag(r, l, PointerButton::Middle, at(485., -20.), at(485., 190.)),
+        ),
+        ("click a wire, then Delete cuts it (NG-184)", |r, l| {
+            click(r, l, PointerButton::Primary, on_noise_wire());
+            l.0.push(format!("  wire {}", r.w.board.selected_wire.is_some()));
+            l.frame(r, vec![key(Key::Delete)]);
+        }),
+        ("click a wire, then Backspace cuts it (NG-184)", |r, l| {
+            click(r, l, PointerButton::Primary, on_noise_wire());
+            l.frame(r, vec![key(Key::Backspace)]);
         }),
         ("drag empty space pans", |r, l| {
             drag(r, l, PointerButton::Primary, EMPTY, EMPTY - vec2(50., 20.))
@@ -962,7 +979,7 @@ fn ng201_a_box_off_the_page_leaves_a_stub() {
 fn a_kit_nodes_output_starts_a_wire() {
     use crate::node_canvas::model::PortDrag;
     use crate::nodes::node_board_canvas::output_port;
-    use operandi_core::node_view_board::{NodeBox, Role};
+    use operandi_core::node_view_board::{Board, NodeBox, Role};
     let mut kit_node = NodeBox {
         name: "layer:7".into(),
         title: "Checker".into(),
@@ -975,10 +992,13 @@ fn a_kit_nodes_output_starts_a_wire() {
         hidden: false,
         at: None,
     };
-    assert_eq!(output_port(&kit_node, 0, "out").drag, PortDrag::StartWire);
+    assert_eq!(
+        output_port(&Board::default(), &kit_node, 0, "out").drag,
+        PortDrag::StartWire
+    );
     kit_node.output_type = None;
     assert!(matches!(
-        output_port(&kit_node, 0, "out").drag,
+        output_port(&Board::default(), &kit_node, 0, "out").drag,
         PortDrag::Refuse(_)
     ));
 }
@@ -1048,6 +1068,12 @@ fn ng121_split_ports_show_part_rows_and_wire_from_a_part() {
         )
         .unwrap();
     }
+    // The scene's whole wire from Noise would block its parts (NG-29a).
+    let whole = Target::Layer {
+        layer: MATERIAL,
+        channel: "diffuse_color".into(),
+    };
+    tree.edit_nodes(group, NodeEdit::Disconnect(whole)).unwrap();
     let board = tree.page_board(group).unwrap();
     let model = crate::nodes::node_board_canvas::board_model(&board, None);
     let noise = model.boxes.iter().find(|b| b.id.0 == "Noise").unwrap();
@@ -1096,5 +1122,81 @@ fn ng121_split_ports_show_part_rows_and_wire_from_a_part() {
                 input: "in2.r".into(),
             },
         }
+    );
+}
+
+/// NG-29a, NG-123: under a whole wire a port's parts are faded and refuse
+/// wires with the reason, on the input's side and on the output's.
+#[test]
+fn ng29a_parts_under_a_whole_wire_are_faded_and_refuse() {
+    use crate::node_canvas::events::WireDrop;
+    use crate::node_canvas::model::{PortDrag, PortRef, Side};
+    use crate::nodes::node_board_canvas::{accepts, board_model, wire_action};
+    let (mut tree, group) = scene(&[]);
+    for port in ["Noise.out", "Multiply.in2"] {
+        let edit = NodeEdit::SetSplit {
+            port: port.into(),
+            split: true,
+        };
+        tree.edit_nodes(group, edit).unwrap();
+    }
+    let whole = Target::Free {
+        node: "Multiply".into(),
+        input: "in2".into(),
+    };
+    let dots = |tree: &ShaderTree| {
+        let model = board_model(&tree.page_board(group).unwrap(), None);
+        let port = |node: &str, name: &str, side| {
+            let b = model.boxes.iter().find(|b| b.id.0 == node).unwrap();
+            b.port(name, side).unwrap().clone()
+        };
+        (
+            port("Noise", "out.g", Side::Output),
+            port("Multiply", "in2.r", Side::Input),
+        )
+    };
+    // Cut every whole wire at these two ports first.
+    let links = tree.page_board(group).unwrap().links;
+    for l in links.iter().filter(|l| !l.locked && l.from == "Noise") {
+        let to = tree.page_board(group).unwrap();
+        let to = to.get(&l.to).unwrap().input(&l.input).unwrap();
+        let edit = NodeEdit::Disconnect(to.target.clone().unwrap());
+        tree.edit_nodes(group, edit).unwrap();
+    }
+    if links
+        .iter()
+        .any(|l| l.to == "Multiply" && l.input == "in2" && l.from != "Noise")
+    {
+        tree.edit_nodes(group, NodeEdit::Disconnect(whole.clone()))
+            .unwrap();
+    }
+    let (free_out, free_in) = dots(&tree);
+    assert_eq!(free_out.drag, PortDrag::StartWire);
+    assert_eq!(free_in.drag, PortDrag::StartWire);
+    let connect = NodeEdit::Connect {
+        from: "Noise".into(),
+        output: "out".into(),
+        to: whole,
+    };
+    tree.edit_nodes(group, connect).unwrap();
+    let (out, input) = dots(&tree);
+    for (now, before) in [(&out, &free_out), (&input, &free_in)] {
+        assert!(
+            matches!(&now.drag, PortDrag::Refuse(why) if why.contains("whole wire on that side")),
+            "{:?}",
+            now.drag
+        );
+        assert_ne!(now.colour, before.colour);
+        assert!(!now.drops_ignored);
+    }
+    // A wire let go on a blocked part is refused with the same reason.
+    let board = tree.page_board(group).unwrap();
+    let from = PortRef::new("Noise", "out", Side::Output);
+    let to = PortRef::new("Multiply", "in2.r", Side::Input);
+    assert!(!accepts(&board, &tree, group, &from, &to));
+    let action = wire_action(&board, &from, None, &WireDrop::Incompatible { to });
+    assert!(
+        matches!(&action, Some(BoardAction::Refused(why)) if why.contains("whole wire on that side")),
+        "unexpected action"
     );
 }

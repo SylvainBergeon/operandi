@@ -19,6 +19,12 @@ pub(crate) use crate::nodes::node_board_canvas::board_canvas;
 pub(crate) struct BoardState {
     /// The selected box, by view name.
     pub selected: Option<String>,
+    /// The selected wire, by its two ends (NG-160): a click on a wire
+    /// alone selects it, and Delete cuts it.
+    pub(crate) selected_wire: Option<operandi_core::node_view_board::Link>,
+    /// The next left-drag draws the cut line (X, NG-184a): the Schematic's
+    /// own flag, lent to the board for the frame.
+    pub(crate) cut_armed: bool,
     /// "As rendered": the read-only expanded form instead (slice 1).
     pub as_rendered: bool,
     /// The box being moved has had a step made already (later frames
@@ -494,6 +500,10 @@ pub(crate) fn edit_line(group: NodeId, edit: &NodeEdit) -> Option<String> {
             )
         }
         NodeEdit::Disconnect(to) => format!("operandi.nodes.disconnect {g} to:{}", target_text(to)),
+        NodeEdit::Cut(targets) => {
+            let to: Vec<String> = targets.iter().map(target_text).collect();
+            format!("operandi.nodes.disconnect {g} to:{}", to.join(","))
+        }
         NodeEdit::Hide(n) => format!("operandi.nodes.hide {g} node:{}", list(n)),
         NodeEdit::Show(n) => format!("operandi.nodes.show {g} node:{}", list(n)),
         NodeEdit::ShowAll => format!("operandi.nodes.showAll {g}"),

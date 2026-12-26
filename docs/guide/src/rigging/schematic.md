@@ -235,7 +235,7 @@ A group gathers several nodes in a frame so a big rig reads in parts. Grouping o
 
 ## Wiring (Material Groups)
 
-On a Material Group's board, drag from a free node's output (its dot on the right) to an input row, or from an empty input row to a free node's output, to wire them, as on the rig. Rows only take wires of their own type. Drag from a wired input to pick its wire up: let it go on another input to move it, or on empty space to remove it. A layer's output and the mixing nodes' wires are locked: the layers stack in the Shader Tree. To move the board, drag empty space. Each wire is one undo step.
+On a Material Group's board, drag from a free node's output (its dot on the right) to an input row, or from an empty input row to a free node's output, to wire them, as on the rig. Rows only take wires of their own type. Drag from a wired input to pick its wire up: let it go on another input to move it, or on empty space to remove it. To cut a wire, click it and press **Delete** or **Backspace**, middle-drag a line across it, or press **X** and left-drag a line across it (**Esc** puts the cut line away); every wire the line crosses goes, in one undo step. A layer's output and the mixing nodes' wires are locked: the layers stack in the Shader Tree. To move the board, drag empty space. Each wire is one undo step.
 
 ## Delete, take off the page, hide (Material Groups)
 
@@ -265,7 +265,7 @@ A colour, a UV or a vector splits into its parts: **r**, **g**, **b** (and **a**
 - Click the arrow (**▸**) before a colour or vector row, on a free node or a material, to show its parts as rows of their own under it. Click it again (**▾**) to show it whole.
 - For a free node's output, right-click the node and choose **Split Output**. Its parts show as rows at the bottom of the node. **Join Output** shows it whole again.
 - Wire a part like any row. A part takes and gives a number.
-- An input is driven either whole or by parts, never both. Wiring the whole row removes its part wires, and wiring a part removes the whole wire. Parts with no wire keep the row's own value.
+- Each side of a port is wired either whole or by parts, never both. Wiring the whole row, or drawing a wire from the whole output, removes the part wires on that side, and the undo step names them. While a whole wire is there, the parts' dots are faded and take no wire: cut the whole wire to wire the parts. Parts with no wire keep the row's own value.
 - Showing a port split or whole never changes the render, and each change is one undo step. A port with a wired part shows split until you choose otherwise.
 
 The material is still saved as standard MaterialX, so other MaterialX tools read it: each wired part goes through an `extract` or `combine` node. A texture layer's settings and a kit's ports take whole wires only.
