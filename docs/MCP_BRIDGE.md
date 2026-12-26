@@ -2559,9 +2559,9 @@ used in the app; `primitive_add` always starts from the Reset values.
 - **`operandi.nodes.delete`** — Delete free nodes or layer boxes (layer:<id>) from a Material Group's node view; mixing nodes are refused.
   - `group` (integer, required): The Material Group's layer id.
   - `node` (string, required): Box names, comma-separated.
-- **`operandi.nodes.disconnect`** — Remove the wire into <node>.<input> or layer:<id>.<channel>.
+- **`operandi.nodes.disconnect`** — Remove the wires into one or more inputs.
   - `group` (integer, required): The Material Group's layer id.
-  - `to` (string, required): <node>.<input> or layer:<id>.<channel>.
+  - `to` (string, required): <node>.<input> or layer:<id>.<channel>, comma-separated for several.
 - **`operandi.nodes.hide`** — Hide boxes in a Material Group's node view; renders don't change.
   - `group` (integer, required): The Material Group's layer id.
   - `node` (string, required): Box names, comma-separated.
