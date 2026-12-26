@@ -184,6 +184,8 @@ mod box_haul;
 mod bridge_clean_spec;
 #[path = "bridge_edges.rs"]
 mod bridge_edges;
+#[path = "bridge_kind.rs"]
+mod bridge_kind;
 #[path = "bridge_parity_spec.rs"]
 mod bridge_parity_spec;
 #[path = "bridge_s1.rs"]
@@ -1056,6 +1058,8 @@ mod physics_channels;
 mod physics_cloth;
 #[path = "physics_cloth_attach.rs"]
 mod physics_cloth_attach;
+#[path = "physics_cloth_meeting.rs"]
+mod physics_cloth_meeting;
 #[path = "physics_constraint_axes.rs"]
 mod physics_constraint_axes;
 #[path = "physics_constraint_follow.rs"]
@@ -1104,6 +1108,8 @@ mod physics_liquid_take;
 mod physics_liquid_thickness;
 #[path = "physics_motion_blur.rs"]
 mod physics_motion_blur;
+#[path = "physics_ocean.rs"]
+mod physics_ocean;
 #[path = "physics_pace.rs"]
 mod physics_pace;
 #[path = "physics_particle_display.rs"]
