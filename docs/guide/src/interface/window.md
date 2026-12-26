@@ -104,8 +104,8 @@ report a problem.
     view. Colored lines mark the ground axes in angled views. **Grid**
     in the **Readout** gives the size of one square. Models hide the grid
     where they are in front of it, including the work plane's grid.
-15. **Work Plane**: the invisible sheet that new shapes are drawn on. See
-    [Work Plane](work-plane.md).
+15. **Work Plane**: an adaptive grid that new shapes land on. It turns to suit
+    your view. See [Work Plane](work-plane.md).
 16. **Axis marker**: shows which way X, Y and Z point. The line under it
     names the work plane (here **XY**, picked automatically). Turn it off
     with **Actual Plane Badge** in **Viewport Properties > Visibility**.

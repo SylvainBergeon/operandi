@@ -1,12 +1,14 @@
 <!-- help-ids: Work Plane, Work Plane Settings, operandi.workPlane.alignToScreen, operandi.workPlane.tool, operandi.workPlane.addBookmark, operandi.workPlane.useBookmark, operandi.workPlane.renameBookmark, operandi.workPlane.removeBookmark, operandi.workPlane.alignToGeometry, operandi.workPlane.alignToSelection, operandi.workPlane.alignToView, operandi.workPlane.offsetToSurface, operandi.workPlane.reset, operandi.workPlane.walk, operandi.workPlane.rotate, operandi.workPlane.offset, operandi.workPlane.edit, operandi.workPlane.matchPosition, operandi.workPlane.matchRotation, operandi.workPlane.matchItemPosition, operandi.workPlane.matchItemRotation, operandi.workPlane.matchCenterPosition, operandi.workPlane.matchCenterRotation, operandi.workPlane.matchPivotPosition, operandi.workPlane.matchPivotRotation ; template: concept ; since: 0.1.0 -->
 # Work Plane
 
-The work plane is the invisible sheet you draw on. New shapes and new points
-land on it.
+The work plane is an adaptive grid in the 3D views. New shapes and new points
+land on it, and **Move**, **Rotate** and **Scale** line up with it.
 
-It normally picks its own direction: flat on the ground when you look down,
-upright when you look from the side. To build on a slope or a wall, you fix it
-there yourself.
+It turns as you orbit: flat on the ground when you look down, upright when you
+look from the side. To build on a slope or a wall, you fix it there yourself.
+
+You see its grid once you fix it. To see it all the time, press **O** over a view
+and set **Show Work Plane** to **Always**, under **Visibility**.
 
 ## Draw on a slanted polygon
 
