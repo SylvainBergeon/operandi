@@ -2171,18 +2171,17 @@ fn tweak_form(p: &Parameters, f: &mut Form) {
         |p| p.tweak_options.connect,
         |p, c| p.tweak_options.connect = c,
     ));
-    // EMV-01. A UV view has no far side to reach.
-    if p.uv.is_none() {
-        f.field(
-            check(
-                "tweak_always_raycast",
-                "Always Raycast",
-                |p| p.tweak_options.always_raycast,
-                |p, on| p.tweak_options.always_raycast = on,
-            )
-            .tip("On: in Wireframe views, grab only what faces you, as in solid views. Off: far-side points and edges can be grabbed there too"),
-        );
-    }
+    // EMV-01, EMV-61.
+    f.field(
+        check(
+            "tweak_always_raycast",
+            "Always Raycast",
+            |p| p.tweak_options.always_raycast,
+            |p, on| p.tweak_options.always_raycast = on,
+        )
+        .tip("On: grab only what faces you. Off: Wireframe views also grab points and edges on the far side")
+        .enabled_if(p.uv.is_none(), "A UV view has no far side"),
+    );
     let shapes = falloff_panel::shape_fields(
         "tweak_shape",
         falloff_panel::SHAPE,

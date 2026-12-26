@@ -128,9 +128,11 @@ fn front_middle(a: &Operandi) -> (u32, Pos2) {
         for dx in -20..=20 {
             for dy in -20..=20 {
                 let p = screen(a, mid) + vec2(dx as f32, dy as f32);
-                if wires
-                    .iter()
-                    .all(|&(x, y)| input::segment_distance(p, x, y) > radius + 1.)
+                let on = surface.pick_in(&a.camera, p, a.viewport_rect, None);
+                if on.is_some_and(|hit| hit.1 as usize == f)
+                    && wires
+                        .iter()
+                        .all(|&(x, y)| input::segment_distance(p, x, y) > radius + 1.)
                 {
                     return (f as u32, p);
                 }
@@ -268,7 +270,10 @@ fn emv07_polygon_mode_grabs_every_polygon_on_a_far_wire() {
     a.run(Command::Undo);
 
     let ((x, y), p) = far_edge(&a);
-    let sides = TweakElement::PolygonsAtEdge(x, y).polygons(&before);
+    let sides: Vec<u32> = before.edge_faces()[&(x.min(y), x.max(y))]
+        .iter()
+        .map(|&f| f as u32)
+        .collect();
     assert_eq!(sides.len(), 2);
     assert_eq!(moved(&mut a, &ctx, p), corners_of(&before, sides));
 }
@@ -290,30 +295,181 @@ fn emv03_solid_views_ignore_the_box() {
     }
 }
 
+/// Front view: `cube`'s near and far sides line up exactly.
+fn front_app(mode: TweakMode) -> (Operandi, Context) {
+    let (mut a, ctx) = app(cube(DVec3::ZERO), Style::Wireframe);
+    a.camera.view = View::Front;
+    draw(&mut a, &ctx, SIZE, vec![]);
+    set(&mut a, mode, false);
+    (a, ctx)
+}
+
+/// Points whose x and y are one of `spots`, at any depth `z` accepts.
+fn column(mesh: &Mesh, spots: &[(f64, f64)], z: impl Fn(f64) -> bool) -> Vec<u32> {
+    let on = |v: &DVec3| {
+        let near = |&(x, y): &(f64, f64)| (v.x - x).abs() < 1e-9 && (v.y - y).abs() < 1e-9;
+        spots.iter().any(near) && z(v.z)
+    };
+    (0..mesh.vertices.len() as u32)
+        .filter(|&v| on(&mesh.vertices[v as usize]))
+        .collect()
+}
+
 #[test]
-fn center_modes_keep_the_visible_pick_until_measured() {
-    let (mut a, _) = app(cube(DVec3::ZERO), Style::Wireframe);
-    let p = far_vertex(&a).1;
-    for mode in TweakMode::ALL.into_iter().filter(|m| m.centered()) {
-        set(&mut a, mode, true);
-        let on = grabbed(&a, p);
-        set(&mut a, mode, false);
-        assert_eq!(grabbed(&a, p), on, "{mode:?}");
+fn emv23_everything_exactly_lined_up_moves_together() {
+    let before = cube(DVec3::ZERO);
+    for mode in [TweakMode::Auto, TweakMode::AutoCenter, TweakMode::Vertex] {
+        // (pressed at, how many points move): a corner, an inner point.
+        for (x, y, count) in [(0.5, 0.5, 5), (0.25, 0.25, 2)] {
+            let (mut a, ctx) = front_app(mode);
+            let p = screen(&a, DVec3::new(x, y, 0.5));
+            let points = column(&before, &[(x, y)], |_| true);
+            assert_eq!(points.len(), count);
+            assert_eq!(moved(&mut a, &ctx, p), points, "{mode:?} {x}");
+            a.run(Command::Undo);
+            assert_eq!(mesh(&a).vertices, before.vertices, "one undo step");
+        }
+    }
+    // An inner edge: front and back.
+    for mode in [TweakMode::Auto, TweakMode::Edge, TweakMode::EdgeCenter] {
+        let (mut a, ctx) = front_app(mode);
+        let p = screen(&a, DVec3::new(0.125, 0.25, 0.5));
+        let points = column(&before, &[(0., 0.25), (0.25, 0.25)], |_| true);
+        assert_eq!(points.len(), 4);
+        assert_eq!(moved(&mut a, &ctx, p), points, "{mode:?}");
+    }
+}
+
+/// Two loose squares, near and far, `apart` pixels from each other on
+/// screen: points 0..4 near, 4..8 far, left edges (0, 3) and (4, 7).
+fn squares(mode: TweakMode, apart: f32) -> (Operandi, Context) {
+    let (mut a, ctx) = front_app(mode);
+    let at = |x: f64| screen(&a, DVec3::new(x, 0., 0.)).x;
+    let shift = f64::from(apart) / f64::from(at(1.) - at(0.));
+    let square = |z: f64, x: f64| {
+        [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)].map(|(u, v)| DVec3::new(u + x, v, z))
+    };
+    let mesh = Mesh {
+        vertices: [square(0.5, 0.), square(-0.5, shift)].concat(),
+        faces: vec![
+            crate::tests::face(vec![0, 1, 2, 3]),
+            crate::tests::face(vec![4, 5, 6, 7]),
+        ]
+        .into(),
+        ..Default::default()
+    };
+    a.run(Command::Drop);
+    a.editor.scene.active_mut().unwrap().mesh = mesh.into();
+    a.activate(Tool::Tweak);
+    set(&mut a, mode, false);
+    draw(&mut a, &ctx, SIZE, vec![]);
+    (a, ctx)
+}
+
+#[test]
+fn emv20_and_21_auto_takes_the_closest_point_and_vertex_mode_all_in_reach() {
+    for (mode, right, expected) in [
+        (TweakMode::Auto, 1.5, vec![0]),
+        (TweakMode::Auto, 3.5, vec![4]),
+        (TweakMode::Vertex, 1.5, vec![0, 4]),
+        (TweakMode::Vertex, 3.5, vec![0, 4]),
+    ] {
+        let (mut a, ctx) = squares(mode, 5.);
+        let p = screen(&a, DVec3::new(-0.5, -0.5, 0.5)) + vec2(right, 0.);
+        assert_eq!(moved(&mut a, &ctx, p), expected, "{mode:?} {right} px");
     }
 }
 
 #[test]
-fn a_visible_point_in_reach_still_wins_with_the_box_off() {
-    let (mut a, _) = app(cube(DVec3::ZERO), Style::Wireframe);
-    set(&mut a, TweakMode::Auto, false);
-    let mesh = mesh(&a);
-    let surface = a.pick_surface();
-    for v in 0..mesh.vertices.len() as u32 {
-        let at = mesh.vertices[v as usize];
-        if surface.visible(&a.camera, at, a.viewport_rect) {
-            assert_eq!(grabbed(&a, screen(&a, at)), Some(TweakElement::Vertex(v)));
+fn emv22_edges_take_the_closest_and_those_equally_close() {
+    for mode in [TweakMode::Auto, TweakMode::Edge] {
+        for (apart, right, expected) in [
+            (7.4, 2., vec![0, 3]),
+            (7.4, 5.4, vec![4, 7]),
+            (2.4, 1.2, vec![0, 3, 4, 7]),
+        ] {
+            let (mut a, ctx) = squares(mode, apart);
+            let p = screen(&a, DVec3::new(-0.5, 0., 0.5)) + vec2(right, 0.);
+            assert_eq!(moved(&mut a, &ctx, p), expected, "{mode:?} {right} px");
         }
     }
+}
+
+#[test]
+fn emv25_edge_and_polygon_modes_take_all_that_meets_at_a_point() {
+    for (mode, points) in [
+        (TweakMode::Edge, 5),
+        (TweakMode::EdgeCenter, 5),
+        (TweakMode::Polygon, 9),
+        (TweakMode::PolygonCenter, 9),
+    ] {
+        let (mut a, ctx) = app(cube(DVec3::ZERO), Style::Wireframe);
+        set(&mut a, mode, false);
+        let p = far_vertex(&a).1;
+        assert_eq!(moved(&mut a, &ctx, p).len(), points, "{mode:?}");
+    }
+    // The near side does the same.
+    let (mut a, ctx) = app(cube(DVec3::ZERO), Style::Wireframe);
+    set(&mut a, TweakMode::Polygon, false);
+    let before = mesh(&a);
+    let surface = a.pick_surface();
+    let shows = |v: &u32| {
+        surface.visible(&a.camera, before.vertices[*v as usize], a.viewport_rect)
+            && before.point_faces().of(*v).len() == 4
+    };
+    let v = (0..before.vertices.len() as u32).find(shows).unwrap();
+    let p = screen(&a, before.vertices[v as usize]);
+    let got = moved(&mut a, &ctx, p);
+    let round = corners_of(&before, before.point_faces().of(v).to_vec());
+    assert!(round.iter().all(|c| got.contains(c)));
+}
+
+#[test]
+fn emv26_center_modes_hold_the_middle_of_a_far_edge() {
+    let (mut a, _) = app(cube(DVec3::ZERO), Style::Wireframe);
+    set(&mut a, TweakMode::EdgeCenter, false);
+    let ((x, y), p) = far_edge(&a);
+    let mesh = mesh(&a);
+    let pick = a.tweak_pick(p, a.viewport_rect).unwrap();
+    assert_eq!(pick.grab.element, TweakElement::Edge(x, y));
+    let middle = mesh.vertices[x as usize].lerp(mesh.vertices[y as usize], 0.5);
+    assert!((pick.at - middle).length() < 1e-9);
+}
+
+#[test]
+fn the_polygon_selection_preference_decides_too() {
+    use PolygonSelection::*;
+    for (preference, style, through) in [
+        (FrontfaceAndWireframe, Style::Wireframe, true),
+        (AlwaysRaycast, Style::Wireframe, false),
+        (NoRaycast, Style::Wireframe, true),
+        (FrontfaceAndWireframe, Style::Shaded, false),
+        (AlwaysRaycast, Style::Shaded, false),
+        (NoRaycast, Style::Shaded, true),
+    ] {
+        let (mut a, _) = app(cube(DVec3::ZERO), style);
+        a.selection_preferences.polygon_selection = preference;
+        set(&mut a, TweakMode::Auto, false);
+        let (v, p) = far_vertex(&a);
+        let far = Some(TweakElement::Vertex(v));
+        assert_eq!(grabbed(&a, p) == far, through, "{preference:?} {style:?}");
+        // The box on keeps the far side out of reach.
+        set(&mut a, TweakMode::Auto, true);
+        assert!(matches!(grabbed(&a, p), Some(TweakElement::Polygon(_))));
+    }
+}
+
+#[test]
+fn symmetry_mirrors_everything_grabbed_together() {
+    let (mut a, ctx) = front_app(TweakMode::Auto);
+    a.run(Command::Drop);
+    a.run(Command::Symmetry(operandi_core::Symmetry::x()));
+    a.activate(Tool::Tweak);
+    set(&mut a, TweakMode::Auto, false);
+    let before = mesh(&a);
+    let p = screen(&a, DVec3::new(0.25, 0.25, 0.5));
+    let both = column(&before, &[(0.25, 0.25), (-0.25, 0.25)], |_| true);
+    assert_eq!(moved(&mut a, &ctx, p), both);
 }
 
 #[test]
@@ -322,7 +478,6 @@ fn emv09_an_unselected_mesh_in_front_never_blocks() {
         for on in [true, false] {
             let (mut a, ctx) = app(cube(DVec3::ZERO), style);
             a.selection_preferences.pick_other_meshes = true;
-            a.selection_preferences.polygon_selection = PolygonSelection::FrontfaceOnly;
             set(&mut a, TweakMode::Auto, on);
             let expected = front_middle(&a);
             let target = a.editor.scene.selection.item;
