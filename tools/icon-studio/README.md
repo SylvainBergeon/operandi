@@ -162,6 +162,8 @@ and keeps its command to apply the last settings.
 The `item-list-*` scenes use the satin rig without outlines. Leaf marks
 effectors, Violet marks procedural items, Coral marks muscles and Warm
 marks light details. Blue and Grey / Mid support the folder and falloff.
+`item-list-delete` is the x that deletes a row's item (UIC-147): an ivory
+cross on an ink disc, so it shows on light and dark rows.
 The render script also installs native 14 and 28 px renders for compact
 rows (UIC-139). To regenerate this set alone, run
 `scripts/render-icons.sh --install --samples 512 tools/icon-studio/icons/item-list-*.opscene`.
