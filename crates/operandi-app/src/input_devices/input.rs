@@ -114,7 +114,7 @@ pub enum GestureKind {
     /// (bend_box_view.rs).
     DeformBox(crate::viewport::bend_box_view::BoxDrag),
     /// A Spiral point, radius or start angle (spiral_view.rs).
-    Spiral(Box<crate::viewport::spiral_view::SpiralDrag>),
+    Spiral(Box<crate::spiral_drag::SpiralDrag>),
     /// A right-drag changing Steps of the Selection falloff at stack
     /// position `layer`, from `start`; a right-click adds one (FO-46).
     FalloffSteps {

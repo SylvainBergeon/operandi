@@ -2,8 +2,8 @@
 //! 2027-01-01).
 use super::spiral_tool::ShownSpiral;
 use crate::draw_tools::{DrawFields, DrawKind, DrawMode};
+use crate::spiral_drag::SpiralPart;
 use crate::tool_form::ToolFields as _;
-use crate::viewport::spiral_view::SpiralPart;
 use crate::*;
 use operandi_core::mesh_stack::OpStatus;
 

@@ -10,8 +10,8 @@
 //! code (`draw_tools.rs`).
 use crate::draw_tools::{DrawMode, DrawP, mode_options, mode_tip};
 use crate::form::Unit;
+use crate::spiral_drag::{Fresh, SpiralDrag, SpiralPart};
 use crate::tool_form::{self as tf, ToolForm};
-use crate::viewport::spiral_view::{Fresh, SpiralDrag, SpiralPart};
 use crate::*;
 use operandi_core::mesh_stack_editor::OpRef;
 use operandi_core::meshop_spiral::{COLLIDES, SPIRAL_ID, changes_to, options_of};
