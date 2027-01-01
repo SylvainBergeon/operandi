@@ -1326,7 +1326,7 @@ Added 2026-11-14, the maintainer's OK.
   In the window, a lesson has a smaller window of its own at the 3D view's top
   left, clear of the scene.
   **Show Me Where** rings the step's button, with its key, until the next press or
-  key. **Show Me** rings it too, does the step, leaves the result up until the next
+  key. A step in the 3D view rings its exact polygon, edge, point, item or handle. **Show Me** rings it too, does the step, leaves the result up until the next
   press, key or **My Turn**, and undoes it (**Next Step** and **Show the Rest** keep
   it going). **Skip Step** does it and goes on, and **Previous Step** or a click on
   any step in the list goes there, with the practice scene as it was when that step

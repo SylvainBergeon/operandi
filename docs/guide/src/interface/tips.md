@@ -37,8 +37,9 @@ lesson says so.
 
 - **Goal Only**, **Short** and **Detailed** choose how much it tells you.
   Operandi remembers your choice.
-- **Show Me Where** draws a ring around the button or the view the step is
-  about, with its key. It stays until your next click or key.
+- **Show Me Where** draws a ring around the button the step is about, with its
+  key. In the 3D view it rings the exact polygon, edge, point, item or handle. It
+  stays until your next click or key.
 - **Show Me** rings the button, does the step once and leaves the result up for
   you to look at. **My Turn**, a click or a key undoes it so you can do it.
   **Next Step** goes straight on to showing the next step and **Show the Rest**

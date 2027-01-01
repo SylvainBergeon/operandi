@@ -10,6 +10,7 @@
 use crate::app_menu::{Action, Entry, Menu, action_line};
 use crate::form::command_form::{Form, FormRef};
 use crate::toolbox::{Category, ToolSet};
+use crate::window_layout::lesson_mark::Mark;
 use crate::window_layout::mode_bar_overflow::ModeBarPart;
 use crate::*;
 use std::collections::VecDeque;
@@ -62,6 +63,9 @@ struct Looking {
     darker: bool,
     /// The command's key, said beside the ring.
     key: Option<String>,
+    /// The spot in the 3D view, and whether it was there at some point.
+    mark: Option<Mark>,
+    marked: bool,
 }
 
 /// What makes two command lines the same command.
@@ -117,23 +121,27 @@ impl Operandi {
             key: self
                 .shortcut_binding(line)
                 .map(|key| input::display_chord(key)),
+            mark: None,
+            marked: false,
         });
     }
 
     /// As `show_where`, for a lesson's step: it stays until the next press or
     /// key. While the step is being `shown`, the window keeps its light.
-    pub(crate) fn show_where_in_lesson(&mut self, line: &str, shown: bool) {
+    pub(crate) fn show_where_in_lesson(&mut self, line: &str, mark: Option<Mark>, shown: bool) {
         self.show_where(line, line);
         if let Some(on) = &mut self.show_where.0 {
+            on.mark = mark;
             on.stays = f64::INFINITY;
             on.darker = !shown;
         }
     }
 
     /// As `show_where`, for someone who isn't looking at the window yet.
-    pub(crate) fn show_where_for_long(&mut self, line: &str) {
+    pub(crate) fn show_where_for_long(&mut self, line: &str, mark: Option<Mark>) {
         self.show_where(line, line);
         if let Some(on) = &mut self.show_where.0 {
+            on.mark = mark;
             on.stays = STAYS_LONG;
         }
     }
@@ -147,6 +155,7 @@ impl Operandi {
         Some(serde_json::json!({
             "command": on.line,
             "ringed": on.words.is_none(),
+            "marked": on.mark.as_ref().map(|_| on.marked),
             "tool_bar_tab": in_tab.then(|| self.tab_name(tab)),
             "said": on.words,
         }))
@@ -241,10 +250,30 @@ impl Operandi {
             show_words(ctx, self.viewport_rect, words);
         } else if on.line == VIEW && self.viewport_rect.is_positive() {
             on.seen = true;
-            let since = *on.since.get_or_insert_with(|| now(ctx));
-            ring(ctx, self.viewport_rect.shrink(ROOM + 2.), since, &on);
+            on.since.get_or_insert_with(|| now(ctx));
+            self.show_view(ctx, &mut on);
         }
         self.show_where.0 = Some(on);
+    }
+
+    /// Rings the 3D view, or the spot in it. A spot that is gone once the
+    /// step was done leaves nothing behind.
+    fn show_view(&self, ctx: &Context, on: &mut Looking) {
+        let (r, since) = (self.viewport_rect, on.since.unwrap_or_default());
+        let spot = on.mark.as_ref().and_then(|mark| self.mark_spot(mark, r));
+        let Some(spot) = spot else {
+            if !on.marked {
+                ring(ctx, r.shrink(ROOM + 2.), since, on);
+            }
+            return;
+        };
+        on.marked = true;
+        let painter = painter(ctx);
+        if on.darker {
+            darken(&painter, ctx.content_rect(), r);
+        }
+        let color = ctx.style().visuals.selection.bg_fill;
+        spot.draw(&painter.with_clip_rect(r), beat(ctx, since), color);
     }
 
     fn next_place(&mut self, ctx: &Context, on: &mut Looking) {
@@ -368,9 +397,8 @@ fn painter(ctx: &Context) -> egui::Painter {
     ))
 }
 
-fn ring(ctx: &Context, rect: Rect, since: f64, on: &Looking) {
-    let (painter, all) = (painter(ctx), ctx.content_rect());
-    let hole = rect.expand(ROOM);
+/// Darkens `all` but for `hole`.
+fn darken(painter: &egui::Painter, all: Rect, hole: Rect) {
     let darker = Color32::from_black_alpha(DARKER);
     for side in [
         Rect::from_min_max(all.min, pos2(all.right(), hole.top())),
@@ -384,18 +412,31 @@ fn ring(ctx: &Context, rect: Rect, since: f64, on: &Looking) {
             pos2(all.right(), hole.bottom()),
         ),
     ] {
-        if on.darker && side.is_positive() {
+        if side.is_positive() {
             painter.rect_filled(side, 0., darker);
         }
     }
+}
+
+/// How far out the ring is: it beats at first.
+fn beat(ctx: &Context, since: f64) -> f32 {
     let age = now(ctx) - since;
-    let out = if age < BEATS {
+    if age < BEATS {
         ctx.request_repaint();
         let beat = (age / BEATS * 3. * std::f64::consts::PI).sin().abs();
         (beat * 6. * (1. - age / BEATS)) as f32
     } else {
         0.
-    };
+    }
+}
+
+fn ring(ctx: &Context, rect: Rect, since: f64, on: &Looking) {
+    let (painter, all) = (painter(ctx), ctx.content_rect());
+    let hole = rect.expand(ROOM);
+    if on.darker {
+        darken(&painter, all, hole);
+    }
+    let out = beat(ctx, since);
     let color = ctx.style().visuals.selection.bg_fill;
     let stroke = Stroke::new(2.5_f32, color);
     painter.rect_stroke(hole.expand(out), 4., stroke, StrokeKind::Outside);

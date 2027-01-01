@@ -14,7 +14,7 @@
 //! - Previous Step and a click on a step go to it (`lesson_steps.rs`).
 //! - Esc is the scene's: it drops the tool and doesn't end the lesson.
 use super::View;
-use super::lesson::{Detail, Lesson, Seen};
+use super::lesson::{Detail, Lesson, Seen, VIEW};
 use crate::report_bug_dialog::Tips;
 use crate::toolbox::{Category, ToolSet};
 use crate::*;
@@ -278,8 +278,9 @@ impl Operandi {
                 let on = self.tips.lessons.on.as_ref();
                 let on = on.filter(|on| self.in_lesson(on) && !on.finished());
                 if let Some(on) = on {
-                    let at = on.lesson().steps[on.done].at.clone();
-                    self.show_where_in_lesson(&at, false);
+                    let step = &on.lesson().steps[on.done];
+                    let (at, mark) = (step.at.clone(), step.mark.clone());
+                    self.show_where_in_lesson(&at, mark, false);
                 }
             }
             Did::MyTurn => {
@@ -438,6 +439,12 @@ impl Operandi {
             if let Some(say) = step.hint(&Seen::of(self)) {
                 return Err(format!("step {n} says \"{say}\" before anything is off"));
             }
+            if step.mark.is_some() && step.at != VIEW {
+                return Err(format!("step {n} has a mark, so its at must be {VIEW}"));
+            }
+            if let Some(why) = step.mark.as_ref().and_then(|mark| self.mark_unfit(mark)) {
+                return Err(format!("step {n} can't mark its spot: {why}"));
+            }
             for line in &step.show {
                 // A line that fails may still leave the step done.
                 let ran = self.try_line(line);
@@ -490,8 +497,8 @@ impl Operandi {
     }
 
     fn ring_step(&mut self, on: &Playing, step: usize) {
-        let at = on.lesson().steps[step].at.clone();
-        self.show_where_in_lesson(&at, true);
+        let step = &on.lesson().steps[step];
+        self.show_where_in_lesson(&step.at, step.mark.clone(), true);
     }
 
     fn show_me_frame(&mut self, ctx: &Context, on: &mut Playing) {

@@ -5,6 +5,7 @@
 //! A step names commands, never a place on screen or a button's wording, so
 //! a lesson survives a button that moves. What a step is done by is read from
 //! the scene alone: any route there counts (key, menu, button, script).
+use crate::window_layout::lesson_mark::Mark;
 use crate::*;
 use operandi_core::command_registry::{find, find_line};
 use serde::Deserialize;
@@ -74,6 +75,10 @@ pub(super) struct Step {
     pub short: Option<String>,
     /// What to point at: a command, or [`VIEW`].
     pub at: String,
+    /// The spot in the 3D view, when `at` is [`VIEW`]: one polygon, edge,
+    /// point, item or handle.
+    #[serde(default)]
+    pub mark: Option<Mark>,
     /// The commands that carry the step out: Show Me, Skip Step and the
     /// check all run these.
     pub show: Vec<String>,

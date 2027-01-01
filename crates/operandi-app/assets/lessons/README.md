@@ -33,6 +33,8 @@ shipped. Nothing in it touches the user's scene or settings.
   **Short** and **Detailed**. A `short` line covers its step and the ones before
   it, back to the last that has one. The last step needs one.
 - `at`: what to point at. A command's name, or `3D View`.
+- `mark`: the exact spot, when `at` is `3D View`. Without it the whole view is
+  ringed. See [What `mark` can ring](#what-mark-can-ring).
 - `show`: the command lines that carry the step out. **Show Me**, **Skip Step**
   and the check run these. A few small steps show a drag better than one big one.
 - `done`: what is true afterwards. Everything in it must hold.
@@ -69,6 +71,22 @@ The player goes by the last step whose `done` holds. So say enough that a step
 can't look done too early: "no tool open" alone is true at the start. The check
 below catches that. When a lesson needs another kind of check, add it to `Done`
 in `lesson.rs`.
+
+## What `mark` can ring
+
+One of these. The ring follows the view and the mesh.
+
+| | |
+|---|---|
+| `{ "polygon": 5 }` | A polygon of the mesh, counted from 0 |
+| `{ "edge": [2, 6] }` | An edge, by its two points |
+| `{ "point": 3 }` | A point |
+| `{ "item": "Mesh" }` | An item, by name |
+| `{ "handle": "Inset" }` | A handle, by the name its tooltip shows when you point at it |
+
+Of several handles with one name, `"Size"` is the top one on the screen and
+`"Size 2"` the one below it. A handle's tool has to be open when the step begins.
+The check names the step when its spot isn't there, and lists the handles that are.
 
 ## Keeping lessons right
 
