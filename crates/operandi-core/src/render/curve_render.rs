@@ -4,7 +4,7 @@
 //! goes on drawing plain lines.
 //!
 //! Spec: SECTION-CUTS part B, CRV-01 to CRV-84. The tubes are made in
-//! curve_tubes.rs on the way to the renderer. What isn't measured:
+//! curve_tools/curve_tubes.rs on the way to the renderer. What isn't measured:
 //! `docs/questions/curves-in-renders.md`.
 use crate::scene::Scene;
 use crate::{Command, Item, Result};

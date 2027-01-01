@@ -10,7 +10,6 @@ pub mod camera_light_defaults;
 pub mod camera_props;
 pub mod curve_render;
 pub(crate) mod curve_render_channels;
-pub mod curve_tubes;
 pub mod cycles_extras;
 pub mod displaced_mesh;
 pub mod environment;
