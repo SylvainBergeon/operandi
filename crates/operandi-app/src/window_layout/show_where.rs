@@ -58,6 +58,10 @@ struct Looking {
     section: Option<String>,
     over: bool,
     stays: f64,
+    /// The rest of the window goes darker.
+    darker: bool,
+    /// The command's key, said beside the ring.
+    key: Option<String>,
 }
 
 /// What makes two command lines the same command.
@@ -109,7 +113,21 @@ impl Operandi {
             section: None,
             over: false,
             stays: STAYS,
+            darker: true,
+            key: self
+                .shortcut_binding(line)
+                .map(|key| input::display_chord(key)),
         });
+    }
+
+    /// As `show_where`, for a lesson's step: it stays until the next press or
+    /// key. While the step is being `shown`, the window keeps its light.
+    pub(crate) fn show_where_in_lesson(&mut self, line: &str, shown: bool) {
+        self.show_where(line, line);
+        if let Some(on) = &mut self.show_where.0 {
+            on.stays = f64::INFINITY;
+            on.darker = !shown;
+        }
     }
 
     /// As `show_where`, for someone who isn't looking at the window yet.
@@ -214,7 +232,9 @@ impl Operandi {
             }
         } else {
             let left = on.stays + 0.1 - (now(ctx) - on.since.unwrap_or_default());
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left.max(0.)));
+            if left.is_finite() {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(left.max(0.)));
+            }
         }
         on.seen = false;
         if let Some(words) = &on.words {
@@ -222,7 +242,7 @@ impl Operandi {
         } else if on.line == VIEW && self.viewport_rect.is_positive() {
             on.seen = true;
             let since = *on.since.get_or_insert_with(|| now(ctx));
-            ring(ctx, self.viewport_rect.shrink(ROOM + 2.), since);
+            ring(ctx, self.viewport_rect.shrink(ROOM + 2.), since, &on);
         }
         self.show_where.0 = Some(on);
     }
@@ -321,7 +341,7 @@ impl Operandi {
             return;
         }
         let since = *on.since.get_or_insert_with(|| now(ui.ctx()));
-        ring(ui.ctx(), rect, since);
+        ring(ui.ctx(), rect, since, on);
     }
 }
 
@@ -348,7 +368,7 @@ fn painter(ctx: &Context) -> egui::Painter {
     ))
 }
 
-fn ring(ctx: &Context, rect: Rect, since: f64) {
+fn ring(ctx: &Context, rect: Rect, since: f64, on: &Looking) {
     let (painter, all) = (painter(ctx), ctx.content_rect());
     let hole = rect.expand(ROOM);
     let darker = Color32::from_black_alpha(DARKER);
@@ -364,7 +384,7 @@ fn ring(ctx: &Context, rect: Rect, since: f64) {
             pos2(all.right(), hole.bottom()),
         ),
     ] {
-        if side.is_positive() {
+        if on.darker && side.is_positive() {
             painter.rect_filled(side, 0., darker);
         }
     }
@@ -379,6 +399,31 @@ fn ring(ctx: &Context, rect: Rect, since: f64) {
     let color = ctx.style().visuals.selection.bg_fill;
     let stroke = Stroke::new(2.5_f32, color);
     painter.rect_stroke(hole.expand(out), 4., stroke, StrokeKind::Outside);
+    if let Some(key) = &on.key {
+        show_key(&painter, hole, all, key);
+    }
+}
+
+/// The command's key, under the ring, or over it at the window's bottom.
+fn show_key(painter: &egui::Painter, ring: Rect, all: Rect, key: &str) {
+    let font = FontId::proportional(14.);
+    let text = painter.layout_no_wrap(key.to_owned(), font, theme::text());
+    let size = text.size() + vec2(14., 8.);
+    let gap = ROOM * 2.;
+    let top = if ring.bottom() + gap + size.y < all.bottom() {
+        ring.bottom() + gap
+    } else {
+        ring.top() - gap - size.y
+    };
+    let left = (ring.center().x - size.x / 2.).clamp(
+        all.left() + ROOM,
+        (all.right() - size.x - ROOM).max(all.left() + ROOM),
+    );
+    let at = Rect::from_min_size(pos2(left, top), size);
+    painter.rect_filled(at, 4., theme::popup_fill());
+    let color = painter.ctx().style().visuals.selection.bg_fill;
+    painter.rect_stroke(at, 4., Stroke::new(1.5_f32, color), StrokeKind::Outside);
+    painter.galley(at.min + vec2(7., 4.), text, theme::text());
 }
 
 fn show_words(ctx: &Context, view: Rect, words: &str) {

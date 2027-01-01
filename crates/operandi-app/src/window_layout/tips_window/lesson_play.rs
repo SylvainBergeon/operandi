@@ -7,10 +7,11 @@
 //! - Before the first step it is rehearsed there, out of sight: every step's
 //!   own commands must bring its `done` about. A lesson that no longer fits
 //!   this version closes again and leaves the list.
-//! - Show Me runs the step's commands one by one, waits, and puts the scene
-//!   back: the step stays the person's. A press or a key ends it at once,
-//!   except on its own two buttons: Next Step goes straight on to showing
-//!   the next step, and Show the Rest plays the lesson to its end.
+//! - Show Me rings where the step happens, runs its commands one by one and
+//!   leaves the result up until a press, a key or My Turn. Then the scene is
+//!   put back: the step stays the person's. Next Step goes straight on to
+//!   showing the next step, and Show the Rest plays the lesson to its end.
+//! - Previous Step and a click on a step go to it (`lesson_steps.rs`).
 //! - Esc is the scene's: it drops the tool and doesn't end the lesson.
 use super::View;
 use super::lesson::{Detail, Lesson, Seen};
@@ -21,9 +22,10 @@ use operandi_core::command_registry::find;
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
-/// Between two commands of Show Me, and how long its result stays (seconds).
+/// Between two commands of Show Me (seconds).
 const BETWEEN: f64 = 0.6;
-const STAYS: f64 = 1.5;
+/// How long it rings where a step happens before it does it.
+const LOOK: f64 = 1.;
 
 const BUSY: &str = "Finish or close what is open first, then start the lesson";
 const SHOWN: &str = "That was the step. It is undone again: your turn.";
@@ -40,9 +42,13 @@ pub(super) enum Did {
     /// While Show Me is on: the next step now, or all that are left.
     ShowNext,
     ShowRest,
+    /// Ends Show Me.
+    MyTurn,
     /// Points at the button of the step to do now.
     ShowWhere,
     Skip,
+    /// To the start of this step.
+    GoTo(usize),
     Detail(Detail),
     Stop,
     /// Back to the practice scene from another.
@@ -59,13 +65,20 @@ pub(super) struct Playing {
     theirs: Box<Editor>,
     tab: (ToolSet, Category, bool),
     /// The rehearsal: the scene before the first step and after each.
-    takes: Vec<Editor>,
+    pub(super) takes: Vec<Editor>,
+    /// The person's own scene as each step began, where they came to it.
+    pub(super) own: Vec<Option<Editor>>,
+    /// The step to do now has just begun: `own` gets it once the pointer
+    /// is up.
+    pub(super) begun: bool,
     /// Steps done.
     pub done: usize,
     demo: Option<Demo>,
     pub note: &'static str,
     /// What is off in the step to do now.
     pub hint: Option<String>,
+    /// When its end was first drawn, for the burst.
+    pub ended: std::cell::Cell<Option<f64>>,
 }
 
 /// Show Me, on its way.
@@ -116,9 +129,14 @@ pub(super) struct Lessons {
     /// Where Show Me's own buttons are in the main window: a press there
     /// doesn't end it.
     pub controls: Option<Rect>,
+    /// The part of the page that shows, for tests.
+    #[cfg(test)]
+    pub page: Option<Rect>,
     /// Lessons that failed their rehearsal.
     broken: BTreeSet<usize>,
     pub detail: Option<Detail>,
+    /// The lessons done so far, by name, once read from the file.
+    pub(super) completed: Option<Vec<String>>,
     /// How the lesson before ended, for the one that asks.
     pub last: Option<Ended>,
 }
@@ -205,11 +223,15 @@ impl Operandi {
                     ctx.request_repaint();
                 }
                 if done != on.done {
-                    on.done = done;
+                    on.reached(done);
+                    if on.finished() {
+                        self.lesson_completed(&on);
+                    }
                     on.note = "";
                     self.end_show_where();
                     ctx.request_repaint();
                 }
+                self.keep_step_start(ctx, &mut on);
             }
         }
         self.tips.lessons.on = Some(on);
@@ -257,7 +279,22 @@ impl Operandi {
                 let on = on.filter(|on| self.in_lesson(on) && !on.finished());
                 if let Some(on) = on {
                     let at = on.lesson().steps[on.done].at.clone();
-                    self.show_where(&at, &at);
+                    self.show_where_in_lesson(&at, false);
+                }
+            }
+            Did::MyTurn => {
+                self.end_show_me();
+                if let Some(on) = &mut self.tips.lessons.on {
+                    on.note = SHOWN;
+                }
+            }
+            Did::GoTo(step) => {
+                self.end_show_me();
+                if let Some(mut on) = self.tips.lessons.on.take() {
+                    if self.in_lesson(&on) {
+                        self.go_to_step(&mut on, step);
+                    }
+                    self.tips.lessons.on = Some(on);
                 }
             }
             Did::ShowNext => {
@@ -284,12 +321,13 @@ impl Operandi {
                     if did == Did::Skip {
                         self.skip_step(&mut on);
                     } else {
+                        self.ring_step(&on, on.done);
                         on.demo = Some(Demo {
                             before: Box::new(self.editor.clone()),
                             step: on.done,
                             rest: false,
                             lines: on.lines(on.done),
-                            next: ctx.input(|i| i.time),
+                            next: ctx.input(|i| i.time) + LOOK,
                         });
                     }
                 }
@@ -326,8 +364,7 @@ impl Operandi {
             && Arc::ptr_eq(&on.lesson, &lesson)
             && self.scenes.active_tab().id == on.scene
         {
-            on.done = 0;
-            on.note = "";
+            on.start_over();
             let start = on.takes[0].clone();
             self.put_scene(start);
             return Ok(());
@@ -347,11 +384,15 @@ impl Operandi {
             theirs,
             tab,
             takes: Vec::new(),
+            own: Vec::new(),
+            begun: false,
             done: 0,
             demo: None,
             note: "",
             hint: None,
+            ended: Default::default(),
         };
+        on.start_over();
         let (takes, rehearsed) = self.rehearse(on.lesson());
         on.takes = takes;
         self.give_tab_back(&on);
@@ -432,7 +473,7 @@ impl Operandi {
 
     /// Runs the step's commands on the scene as the person has it; where
     /// that doesn't do, the rehearsal's scene takes its place.
-    fn skip_step(&mut self, on: &mut Playing) {
+    pub(super) fn skip_step(&mut self, on: &mut Playing) {
         let next = on.done + 1;
         for line in on.lines(on.done) {
             self.execute_line(&line);
@@ -440,7 +481,17 @@ impl Operandi {
         if on.lesson().steps_done(&Seen::of(self)) != next {
             self.put_scene(on.takes[next].clone());
         }
-        on.done = next;
+        on.reached(next);
+        on.own[next] = Some(self.editor.clone());
+        on.begun = false;
+        if on.finished() {
+            self.lesson_completed(on);
+        }
+    }
+
+    fn ring_step(&mut self, on: &Playing, step: usize) {
+        let at = on.lesson().steps[step].at.clone();
+        self.show_where_in_lesson(&at, true);
     }
 
     fn show_me_frame(&mut self, ctx: &Context, on: &mut Playing) {
@@ -456,14 +507,18 @@ impl Operandi {
             (i.time, press || i.events.iter().any(key))
         });
         if !stopped && now < demo.next {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(demo.next - now));
+            if demo.next.is_finite() {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(demo.next - now));
+            }
             return;
         }
         if let Some(line) = demo.lines.pop_front()
             && !stopped
         {
-            let wait = if demo.lines.is_empty() && !demo.rest {
-                STAYS
+            let last = demo.step + 1 == on.lesson.steps.len();
+            // The result stays until the person has seen it.
+            let wait = if demo.lines.is_empty() && (last || !demo.rest) {
+                f64::INFINITY
             } else {
                 BETWEEN
             };
@@ -483,6 +538,7 @@ impl Operandi {
                 SHOWN_MORE
             };
             self.put_scene(*demo.before);
+            self.end_show_where();
         }
         ctx.request_repaint();
     }
@@ -502,14 +558,15 @@ impl Operandi {
         if next < on.lesson().steps.len() {
             demo.step = next;
             demo.lines = on.lines(next);
+            self.ring_step(on, next);
         }
-        demo.next = ctx.input(|i| i.time) + BETWEEN;
+        demo.next = ctx.input(|i| i.time) + LOOK;
         on.demo = Some(demo);
         ctx.request_repaint();
     }
 
     /// Ends Show Me now, with the scene as it was before.
-    fn end_show_me(&mut self) {
+    pub(super) fn end_show_me(&mut self) {
         let here = self.scenes.active_tab().id;
         let on = self.tips.lessons.on.as_mut();
         let demo = on
@@ -522,7 +579,7 @@ impl Operandi {
 
     /// Puts an earlier state of the practice scene back. The views have
     /// drawn up to the revision now, so it goes on from there.
-    fn put_scene(&mut self, mut state: Editor) {
+    pub(super) fn put_scene(&mut self, mut state: Editor) {
         state.revision = self.editor.revision.wrapping_add(1);
         self.editor = state;
         self.clear_fields();
