@@ -17,7 +17,6 @@ use super::View;
 use super::lesson::{Detail, Lesson, Seen, VIEW};
 use super::lesson_camera::Away;
 use super::lesson_mouse::{Moving, draw_mouse};
-use crate::report_bug_dialog::Tips;
 use crate::toolbox::{Category, ToolSet};
 use crate::*;
 use operandi_core::command_registry::find;
@@ -40,6 +39,8 @@ pub(super) enum Did {
     Start(usize),
     /// The lesson that is on, from its beginning.
     Again,
+    /// The same, with the goal alone to go by.
+    GoalRound,
     ShowMe,
     /// While Show Me is on: the next step now, or all that are left.
     ShowNext,
@@ -78,6 +79,8 @@ pub(super) struct Playing {
     demo: Option<Demo>,
     /// The camera, while it is away to show a step's spot.
     pub(super) away: Option<Away>,
+    /// How much it says.
+    pub(super) detail: Detail,
     pub note: &'static str,
     /// What is off in the step to do now.
     pub hint: Option<String>,
@@ -159,7 +162,8 @@ pub(super) struct Lessons {
     pub page: Option<Rect>,
     /// Lessons that failed their rehearsal.
     broken: BTreeSet<usize>,
-    pub detail: Option<Detail>,
+    /// The list's pictures, by place.
+    pub(super) pictures: std::collections::BTreeMap<usize, egui::TextureHandle>,
     /// The lessons done so far, by name, once read from the file.
     pub(super) completed: Option<Vec<String>>,
     /// How the lesson before ended, for the one that asks.
@@ -289,10 +293,19 @@ impl Operandi {
                     self.status = BUSY.into();
                 }
             }
+            Did::GoalRound => {
+                self.do_lesson(ctx, Did::Again);
+                if let Some(on) = &mut self.tips.lessons.on
+                    && on.done == 0
+                {
+                    on.detail = Detail::Goal;
+                }
+            }
             Did::Stop => self.stop_lesson(),
             Did::Detail(detail) => {
-                self.tips.lessons.detail = Some(detail);
-                self.change_tips(|seen| seen.lesson_detail = detail);
+                if let Some(on) = &mut self.tips.lessons.on {
+                    on.detail = detail;
+                }
             }
             Did::Return => {
                 let scene = self.tips.lessons.on.as_ref().map(|on| on.scene);
@@ -422,6 +435,7 @@ impl Operandi {
             done: 0,
             demo: None,
             away: None,
+            detail: Detail::Detailed,
             note: "",
             hint: None,
             ended: Default::default(),
@@ -684,15 +698,5 @@ impl Operandi {
     /// The tool bar tab from before the lesson, whose tools changed it.
     fn give_tab_back(&mut self, on: &Playing) {
         (self.layouts.tool_set, self.category, self.layouts.uv_tab) = on.tab;
-    }
-
-    /// The level the person reads lessons at.
-    pub(super) fn lesson_detail(&mut self) -> Detail {
-        let path = self.environment.paths().tips();
-        let lessons = &mut self.tips.lessons;
-        *lessons.detail.get_or_insert_with(|| {
-            use crate::prefs_file::PrefsFile;
-            Tips::load(&path).lesson_detail
-        })
     }
 }
