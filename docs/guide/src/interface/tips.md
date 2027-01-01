@@ -44,6 +44,8 @@ lesson says so.
   you to look at. **My Turn**, a click or a key undoes it so you can do it.
   **Next Step** goes straight on to showing the next step and **Show the Rest**
   plays the lesson to its end. All of it is undone afterwards.
+  For a drag, a click with a key held or a command in the menus, a large white
+  pointer shows you the move once. It isn't your own pointer, which stays free.
 - **Previous Step** goes back a step, with the scene as it was before it.
 - **Skip Step** does the step for you and goes on.
 - A click on any step in the list goes there. Going ahead does the steps in

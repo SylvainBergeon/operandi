@@ -44,7 +44,7 @@ One goal you can see in the 3D view, 3 to 7 steps, about two minutes. "Give the 
 Do the whole thing once as commands before you write a word. `show` needs the exact lines.
 
 - A button or menu entry is its own name: `Bevel`, `Polygons`, `Drop`.
-- A drag comes down to `tool.attr <tool> <setting> <value>`, a few times with growing values, so Show Me looks like a drag.
+- A drag comes down to `tool.attr <tool> <setting> <value>`, ten or more times with growing values, so Show Me looks like a drag.
 - Holding Shift to start the next bevel is `tool.apply`, then the next values.
 - A click on the mesh is `operandi.select.elements layer:1 type:polygon mode:set numbers:5`. The numbers count from 0 and depend on the practice scene, so find the right one. On a `Cube Unit`, 5 is the top.
 - By hand, the Command History (F5) shows what each click and drag came down to.
@@ -94,6 +94,7 @@ That is the start of the built-in Bevel lesson, not all of it.
 - `goal`, `short`, and `text` with `why` are the three levels a person picks from: **Goal Only**, **Short**, **Detailed**. A `short` covers its step and the ones before it, back to the last `short`. The last step needs one.
 - `at`: what Show Me Where points at. A command, or `3D View`.
 - `mark`: with `3D View`, the exact spot to ring: `{"polygon": 5}`, `{"edge": [2, 6]}`, `{"point": 3}`, `{"item": "Mesh"}` or `{"handle": "Inset"}`. Give one whenever the step is about one thing. A handle goes by its tooltip's name and its tool has to be open when the step begins; `"Size 2"` is the second one from the top. Leave it out for a drag that can start anywhere.
+- `mouse`: only for a drag or a click with a key held in the 3D view: `{"drag": "up right", "hold": ["Shift"]}`. Show Me plays it once with a drawn pointer, from the `mark` or the middle of the view. `drag` is `up`, `down`, `left`, `right` or two of them, `hold` takes `Shift`, `Ctrl`, `Alt`, and `button` can be `right` or `middle`. A plain click has the ring; a menu command gets its path by itself.
 - `show`: the lines that do the step. Show Me, Skip Step and the check all run them.
 - `done`: what is true afterwards. All of it must hold.
 - `hints`: what to say when something is off. The first whose `if` holds shows.

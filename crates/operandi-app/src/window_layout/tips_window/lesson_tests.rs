@@ -407,6 +407,73 @@ fn a_mark_that_is_not_there_names_the_step() {
     assert!(why.contains("its at must be 3D View"), "{why}");
 }
 
+/// Show Me's drag: the mesh changes while the pointer moves, then it all
+/// stands still until a press.
+#[test]
+fn show_me_plays_the_drag_once() {
+    let mut t = Test::new(false);
+    t.start("Bevel");
+    for _ in 0..3 {
+        t.click("Skip Step");
+    }
+    t.click("Show Me");
+    let polygons = |t: &Test| t.a.editor.scene.active().unwrap().mesh.vertices.clone();
+    let mut shapes = vec![polygons(&t)];
+    for _ in 0..400 {
+        t.frame(vec![]);
+        if shapes.last() != Some(&polygons(&t)) {
+            shapes.push(polygons(&t));
+        }
+    }
+    assert!(shapes.len() > 8, "a drag, not a jump: {}", shapes.len());
+    assert!(t.on().showing());
+    let (last, n) = (shapes.pop(), shapes.len());
+    for _ in 0..60 {
+        t.frame(vec![]);
+    }
+    assert_eq!(last, Some(polygons(&t)), "it played once ({n})");
+}
+
+/// A command with no button: the pointer goes along its menu path before the
+/// step runs.
+#[test]
+fn a_menu_step_waits_for_the_way_there() {
+    let mut lesson = Lesson::clone(&Lesson::all()[0]);
+    lesson.steps[0].at = "operandi.help.tips".into();
+    let mut t = Test::new(false);
+    assert!(t.a.start_this(std::sync::Arc::new(lesson)).is_ok());
+    t.frame(vec![]);
+    t.click("Show Me");
+    t.wait(1.);
+    for _ in 0..30 {
+        t.frame(vec![]);
+    }
+    assert!(t.a.menu_tour_left(&t.ctx).is_some(), "Help, then Tips");
+    assert_eq!(t.a.editor.scene.selection.mode, Mode::Item);
+    for _ in 0..120 {
+        t.frame(vec![]);
+    }
+    assert_eq!(t.a.menu_tour_left(&t.ctx), None);
+    assert_eq!(t.a.editor.scene.selection.mode, Mode::Polygon);
+}
+
+#[test]
+fn a_mouse_is_only_for_what_a_ring_cannot_say() {
+    let mouse = |json: &str| Some(serde_json::from_str(json).unwrap());
+    let mut lesson = Lesson::clone(&Lesson::all()[0]);
+    lesson.steps[1].mouse = mouse("{}");
+    let why = box_app().try_this_lesson(&lesson).unwrap_err();
+    assert!(
+        why.contains("step 2 has a mouse for a plain click"),
+        "{why}"
+    );
+    lesson.steps[1].mouse = mouse(r#"{"hold": ["Shift"]}"#);
+    assert_eq!(box_app().try_this_lesson(&lesson), Ok(()));
+    lesson.steps[0].mouse = mouse(r#"{"drag": "up"}"#);
+    let why = box_app().try_this_lesson(&lesson).unwrap_err();
+    assert!(why.contains("its at must be 3D View"), "{why}");
+}
+
 #[test]
 fn a_press_ends_show_me() {
     let mut t = Test::new(false);

@@ -28,6 +28,7 @@
 //! (`report_bug_dialog::Tips`).
 mod lesson;
 mod lesson_end;
+mod lesson_mouse;
 mod lesson_outside;
 mod lesson_play;
 mod lesson_steps;

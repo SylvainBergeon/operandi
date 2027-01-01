@@ -35,6 +35,8 @@ shipped. Nothing in it touches the user's scene or settings.
 - `at`: what to point at. A command's name, or `3D View`.
 - `mark`: the exact spot, when `at` is `3D View`. Without it the whole view is
   ringed. See [What `mark` can ring](#what-mark-can-ring).
+- `mouse`: what the hand does in the 3D view, for **Show Me**. See
+  [What `mouse` can play](#what-mouse-can-play).
 - `show`: the command lines that carry the step out. **Show Me**, **Skip Step**
   and the check run these. A few small steps show a drag better than one big one.
 - `done`: what is true afterwards. Everything in it must hold.
@@ -87,6 +89,24 @@ One of these. The ring follows the view and the mesh.
 Of several handles with one name, `"Size"` is the top one on the screen and
 `"Size 2"` the one below it. A handle's tool has to be open when the step begins.
 The check names the step when its spot isn't there, and lists the handles that are.
+
+## What `mouse` can play
+
+A drawn pointer plays it once while the step's `show` runs. Use it only where a
+ring can't say it: a drag, or a click with a key held. The check refuses it for a
+plain click. A command in the menus needs nothing: the pointer goes along its menu
+path by itself.
+
+```json
+"mouse": { "drag": "up right", "hold": ["Shift"] }
+```
+
+- `drag`: `up`, `down`, `left`, `right`, or two of them. Leave it out for a click.
+- `hold`: `Shift`, `Ctrl`, `Alt`, one or more.
+- `button`: `left` (unless you say so), `right` or `middle`.
+
+It starts at the step's `mark`, or in the middle of the view. The `show` lines are
+spread over the drag, so give it ten or more small steps to look smooth.
 
 ## Keeping lessons right
 

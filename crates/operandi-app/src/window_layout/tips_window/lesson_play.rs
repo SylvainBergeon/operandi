@@ -15,6 +15,7 @@
 //! - Esc is the scene's: it drops the tool and doesn't end the lesson.
 use super::View;
 use super::lesson::{Detail, Lesson, Seen, VIEW};
+use super::lesson_mouse::{Moving, draw_mouse};
 use crate::report_bug_dialog::Tips;
 use crate::toolbox::{Category, ToolSet};
 use crate::*;
@@ -89,6 +90,27 @@ struct Demo {
     rest: bool,
     lines: VecDeque<String>,
     next: f64,
+    /// The virtual mouse, until it has played, and the time between two
+    /// commands.
+    mouse: Option<Moving>,
+    between: f64,
+}
+
+impl Demo {
+    /// The commands to run now: one, or in a drag all that slow frames left
+    /// behind the pointer.
+    fn due(&mut self, now: f64) -> Vec<String> {
+        let mut from = now;
+        let mut count = 1;
+        if let Some(moving) = &mut self.mouse
+            && !moving.press(now)
+        {
+            from = self.next;
+            count += ((now - self.next) / self.between).max(0.) as usize;
+        }
+        self.next = from + count as f64 * self.between;
+        self.lines.drain(..count.min(self.lines.len())).collect()
+    }
 }
 
 impl Playing {
@@ -322,14 +344,17 @@ impl Operandi {
                     if did == Did::Skip {
                         self.skip_step(&mut on);
                     } else {
-                        self.ring_step(&on, on.done);
-                        on.demo = Some(Demo {
+                        let mut demo = Demo {
                             before: Box::new(self.editor.clone()),
                             step: on.done,
                             rest: false,
-                            lines: on.lines(on.done),
-                            next: ctx.input(|i| i.time) + LOOK,
-                        });
+                            lines: VecDeque::new(),
+                            next: 0.,
+                            mouse: None,
+                            between: BETWEEN,
+                        };
+                        self.begin_step(ctx, &on, &mut demo);
+                        on.demo = Some(demo);
                     }
                 }
                 self.tips.lessons.on = Some(on);
@@ -445,6 +470,9 @@ impl Operandi {
             if let Some(why) = step.mark.as_ref().and_then(|mark| self.mark_unfit(mark)) {
                 return Err(format!("step {n} can't mark its spot: {why}"));
             }
+            if let Some(why) = step.mouse.as_ref().and_then(|mouse| mouse.unfit(step)) {
+                return Err(format!("step {n} {why}"));
+            }
             for line in &step.show {
                 // A line that fails may still leave the step done.
                 let ran = self.try_line(line);
@@ -496,9 +524,16 @@ impl Operandi {
         }
     }
 
-    fn ring_step(&mut self, on: &Playing, step: usize) {
-        let step = &on.lesson().steps[step];
+    /// Show Me begins its step: first where it happens, then what it does.
+    fn begin_step(&mut self, ctx: &Context, on: &Playing, demo: &mut Demo) {
+        let step = &on.lesson().steps[demo.step];
         self.show_where_in_lesson(&step.at, step.mark.clone(), true);
+        demo.lines = on.lines(demo.step);
+        demo.next = ctx.input(|i| i.time) + LOOK;
+        demo.mouse = self.mouse_for(step, LOOK);
+        let mouse = step.mouse.as_ref();
+        let between = mouse.and_then(|mouse| mouse.between(demo.lines.len()));
+        demo.between = between.unwrap_or(BETWEEN);
     }
 
     fn show_me_frame(&mut self, ctx: &Context, on: &mut Playing) {
@@ -513,24 +548,38 @@ impl Operandi {
             let press = i.pointer.any_pressed() && !own;
             (i.time, press || i.events.iter().any(key))
         });
+        if let Some(moving) = &demo.mouse
+            && !stopped
+            && !draw_mouse(ctx, self.viewport_rect, moving, demo.next)
+        {
+            demo.mouse = None;
+        }
         if !stopped && now < demo.next {
             if demo.next.is_finite() {
                 ctx.request_repaint_after(std::time::Duration::from_secs_f64(demo.next - now));
             }
             return;
         }
-        if let Some(line) = demo.lines.pop_front()
-            && !stopped
-        {
+        // The way through the menus is shown to its end first.
+        if let Some(left) = self.menu_tour_left(ctx).filter(|_| !stopped) {
+            demo.next = now + left;
+            ctx.request_repaint();
+            return;
+        }
+        if !demo.lines.is_empty() && !stopped {
             let last = demo.step + 1 == on.lesson.steps.len();
+            let lines = demo.due(now);
             // The result stays until the person has seen it.
-            let wait = if demo.lines.is_empty() && (last || !demo.rest) {
-                f64::INFINITY
-            } else {
-                BETWEEN
-            };
-            demo.next = now + wait;
-            self.execute_line(&line);
+            if demo.lines.is_empty() {
+                demo.next = if last || !demo.rest {
+                    f64::INFINITY
+                } else {
+                    now + demo.between + BETWEEN
+                };
+            }
+            for line in lines {
+                self.execute_line(&line);
+            }
             ctx.request_repaint();
             return;
         }
@@ -564,10 +613,8 @@ impl Operandi {
         }
         if next < on.lesson().steps.len() {
             demo.step = next;
-            demo.lines = on.lines(next);
-            self.ring_step(on, next);
+            self.begin_step(ctx, on, &mut demo);
         }
-        demo.next = ctx.input(|i| i.time) + LOOK;
         on.demo = Some(demo);
         ctx.request_repaint();
     }
