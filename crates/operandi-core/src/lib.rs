@@ -92,7 +92,8 @@ pub use curve_tools::{
     contour, curve_boolean, curve_boolean_open, curve_commands, curve_convert, curve_edge_pieces,
     curve_edit, curve_fit, curve_ops, curve_pieces, curve_tool_samples, curves, edges_to_curves,
     patch, patch_live, path_tools, pen, pen_interactive, ring_shape, sketch, sketch_extrude,
-    solid_sketch_editor, solid_sketch_store, solid_sketch_symmetry, text, topology_pen,
+    solid_sketch_editor, solid_sketch_store, solid_sketch_symmetry, spiral, spiral_shape, text,
+    topology_pen,
 };
 mod commands;
 #[allow(unused_imports)]
@@ -137,6 +138,7 @@ pub use meshops::meshop_python;
 pub use meshops::meshop_python_data;
 pub use meshops::meshop_python_history;
 pub use meshops::meshop_python_log;
+pub use meshops::meshop_spiral;
 pub use meshops::meshop_spline_nodes;
 pub use meshops::node_tangents;
 pub use meshops::{frame_state, history_window};
@@ -154,7 +156,7 @@ pub use meshops::{
     meshop_morph_influence, meshop_screw, meshop_selection, meshop_selection_items, meshop_stash,
     meshop_strand_grow, meshop_strand_tubes, meshop_tool_chain, meshop_tool_pipe, meshop_types,
     meshop_uv_transform, meshop_wrap, procedural, screw_parts, screw_thread, script_mesh,
-    splat_stack, stack_level, stack_steps, stack_values, step_switch,
+    splat_stack, stack_level, stack_steps, stack_values, step_rings, step_switch,
 };
 #[allow(unused_imports)]
 pub(crate) use meshops::{

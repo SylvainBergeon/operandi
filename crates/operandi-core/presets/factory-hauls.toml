@@ -206,6 +206,12 @@ tool = "curve.rectangle.item"
 left = { sideways = ["size.X", "size.Y"] }
 
 [[meshop]]
+tool = "curve.spiral.item"
+left = { sideways = "ringRadius" }
+middle = { sideways = "ringCurrent", up = "easing" }
+right = { sideways = "ringTurns", up = "ringBias" }
+
+[[meshop]]
 tool = "curve.star.item"
 left = { sideways = ["size.X", "size.Y"] }
 middle = { sideways = "scale" }

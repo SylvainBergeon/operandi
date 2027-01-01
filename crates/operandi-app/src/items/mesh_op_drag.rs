@@ -24,10 +24,10 @@ use operandi_core::animation::ChannelKey;
 use operandi_core::haul::{self, Button, Slot};
 use operandi_core::mesh_stack::OpKind;
 use operandi_core::mesh_stack_editor::OpRef;
-use operandi_core::meshop_bend_box::ring_channel;
 use operandi_core::meshop_effector::{EffectorEdit, effector_of};
 use operandi_core::meshop_effector_settings as settings;
 use operandi_core::meshop_types::{Field, FieldKind, OpDef};
+use operandi_core::step_rings::ring_channel;
 use serde_json::{Map, Value};
 
 /// Where an operation keeps its numbers.

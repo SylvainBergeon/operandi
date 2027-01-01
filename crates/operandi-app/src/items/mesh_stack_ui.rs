@@ -1165,6 +1165,8 @@ pub(crate) fn op_icon(id: &str) -> Option<crate::icons::Icon> {
         | "curve.diamond.item"
         | "curve.nsided.item"
         | "curve.star.item" => "bezier-curve",
+        // Placeholder icon: the spiral (borrowed until its studio icon).
+        "curve.spiral.item" => "curve",
         "curve.extrude.item" => "sketch-extrude",
         "curve.sweep" | "laceGeom" => "curve-extrude",
         "cable.grow" => "cable-grow",
@@ -2421,6 +2423,11 @@ impl Operandi {
             ) {
                 self.status = why;
             }
+        }
+        if def_id == operandi_core::meshop_spiral::SPIRAL_ID
+            && let Err(why) = crate::spiral_step_panel::section(ui, values, changes)
+        {
+            self.status = why;
         }
         if def_id == operandi_core::meshop_wrap::WRAP_ID
             && let Some(e) = wrap_section(ui, &self.editor.scene, values, item.id, op_id, changes)

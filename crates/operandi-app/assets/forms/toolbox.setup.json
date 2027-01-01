@@ -161,6 +161,11 @@
             "icon": "b-spline"
           },
           {
+            "command": "Spiral",
+            "label": "Spiral",
+            "icon": "curve"
+          },
+          {
             "command": "Sketch",
             "label": "Sketch",
             "icon": "sketch"

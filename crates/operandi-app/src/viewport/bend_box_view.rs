@@ -129,7 +129,7 @@ fn current_first(rings: &BendRings) -> impl Iterator<Item = usize> + '_ {
 }
 
 impl Operandi {
-    fn on_screen(&self, at: DVec3, r: Rect) -> Option<Pos2> {
+    pub(super) fn on_screen(&self, at: DVec3, r: Rect) -> Option<Pos2> {
         self.camera.project(at, r).map(|(p, _)| p)
     }
 
@@ -705,7 +705,7 @@ impl Operandi {
 }
 
 /// Whether `pos` is inside the closed screen line `ring` or near it.
-fn near_ring(ring: &[Pos2], pos: Pos2) -> bool {
+pub(super) fn near_ring(ring: &[Pos2], pos: Pos2) -> bool {
     let mut inside = false;
     for s in ring.windows(2) {
         let (a, b) = (s[0], s[1]);

@@ -30,6 +30,8 @@ pub mod sketch_extrude;
 pub mod solid_sketch_editor;
 pub mod solid_sketch_store;
 pub mod solid_sketch_symmetry;
+pub mod spiral;
+pub mod spiral_shape;
 pub mod text;
 pub(crate) mod text_outlines;
 pub mod topology_pen;

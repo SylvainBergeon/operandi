@@ -1,0 +1,24 @@
+## What's new
+
+- **Spiral** is a new curve tool (**Curve** tab, and under **Curve** in **Main > Draw**): click a start and an end for a coil with 12 turns, and go on clicking to extend it along a smooth line. Every point has its own **Radius**, **Turns** and **Bias**, with handles to drag in the view.
+- The spiral stays in the **Mesh Stack** as a **Spiral** step, so you can change or animate it later. Add **Strand Tubes** above it for a solid wire.
+
+## Build log
+
+- Spiral tool and step (Jason, 2027-01-01; our own design). Settings and
+  edits: `curve_tools/spiral.rs`; the curve: `spiral_shape.rs`. Turns along a
+  stretch are a rational quadratic, so they are exact at the rings, never run
+  back, and cut in two exactly. A ring put on the line carries what it
+  differs by from the plain rules (`Carry`), which keeps the curve where it
+  was. Points sit at even parts of a turn from the start, whatever rings
+  there are.
+- Step `curve.spiral.item` (`meshops/meshop_spiral.rs`). Rows follow the
+  current ring and each ring has channels of its own, as DForm's;
+  `meshops/step_rings.rs` now picks between the two.
+- Tool: `create_tools/spiral_tool.rs`, a Draw tool whose points are the
+  step's. Points land and move through the Curve tool's own code
+  (`place_draw_point`, `dragged_beside`). Handles: `viewport/spiral_view.rs`.
+- Tests: `spiral_tests.rs`, `tests/spiral_step.rs`, `spiral_tool_tests.rs`.
+- Not done: its own icon (it borrows Curve's until one is rendered), closed
+  spirals, bend handles on the line (`docs/questions/spiral.md`).
+  Not hand-checked.
