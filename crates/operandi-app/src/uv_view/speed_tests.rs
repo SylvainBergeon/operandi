@@ -284,7 +284,7 @@ fn overlap_search_matches_checking_every_pair() {
     let tris: Vec<(usize, [DVec2; 3])> = polygons
         .iter()
         .enumerate()
-        .flat_map(|(k, p)| fan(&p.2).map(move |t| (k, t)))
+        .flat_map(|(k, p)| triangles(&p.2).map(move |t| (k, t)))
         .collect();
     let mut want = vec![false; polygons.len()];
     for (i, a) in tris.iter().enumerate() {

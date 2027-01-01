@@ -459,9 +459,10 @@ pub(super) fn uv_geometry(mesh: &operandi_core::Mesh, map: &str) -> UvGeometry {
     }
 }
 
-/// Fan triangles of a polygon's UVs.
-fn fan(uv: &[DVec2]) -> impl Iterator<Item = [DVec2; 3]> + '_ {
-    (1..uv.len().saturating_sub(1)).map(move |i| [uv[0], uv[i], uv[i + 1]])
+/// The triangles a polygon's UVs cover.
+fn triangles(uv: &[DVec2]) -> impl Iterator<Item = [DVec2; 3]> + '_ {
+    let corners = operandi_core::uv_triangles::uv_triangles(uv);
+    corners.into_iter().map(|t| t.map(|i| uv[i]))
 }
 
 fn tri_overlap(a: &[DVec2; 3], b: &[DVec2; 3]) -> bool {
@@ -595,7 +596,7 @@ pub(super) fn overlapping(polygons: &[(u32, Vec<u32>, Vec<DVec2>)]) -> Vec<bool>
     let tris: Vec<(usize, [DVec2; 3])> = polygons
         .iter()
         .enumerate()
-        .flat_map(|(k, p)| fan(&p.2).map(move |t| (k, t)))
+        .flat_map(|(k, p)| triangles(&p.2).map(move |t| (k, t)))
         .collect();
     let mut out = vec![false; polygons.len()];
     if tris.is_empty() {
@@ -2017,22 +2018,21 @@ impl Operandi {
         let (lo, hi) = (uv.to_uv(r, r.left_bottom()), uv.to_uv(r, r.right_top()));
         let visible: Vec<usize> = data.visible(lo, hi).collect();
         let faces: std::collections::HashSet<u32> = sel.faces.iter().copied().collect();
-        let screen = |q: &[DVec2]| q.iter().map(|&p| uv.to_screen(r, p)).collect::<Vec<Pos2>>();
-        let fill = |pts: Vec<Pos2>, colour: Color32| {
-            // Polygons may be concave: fill as a fan of triangles.
+        let fill = |q: &[DVec2], colour: Color32| {
             let mut mesh = egui::Mesh::default();
-            for &p in &pts {
-                mesh.colored_vertex(p, colour);
+            for &p in q {
+                mesh.colored_vertex(uv.to_screen(r, p), colour);
             }
-            for i in 1..pts.len().saturating_sub(1) {
-                mesh.add_triangle(0, i as u32, i as u32 + 1);
+            // Polygons may be concave.
+            for [a, b, c] in operandi_core::uv_triangles::uv_triangles(q) {
+                mesh.add_triangle(a as u32, b as u32, c as u32);
             }
             painter.add(mesh);
         };
         let tint = |colour: &dyn Fn(usize) -> Option<Color32>| {
             for &k in &visible {
                 if let Some(c) = colour(k) {
-                    fill(screen(&polygons[k].2), c);
+                    fill(&polygons[k].2, c);
                 }
             }
         };
@@ -2446,6 +2446,18 @@ mod tests {
             (2, vec![8, 9, 10, 11], sq(3.)),
         ];
         assert_eq!(overlapping(&polys), vec![true, true, false]);
+        // A square in the notch of an L doesn't overlap it, whichever
+        // corner the L starts at (#3209).
+        let mut l = [(0., 0.), (2., 0.), (2., 1.), (1., 1.), (1., 2.), (0., 2.)].map(DVec2::from);
+        for _ in 0..l.len() {
+            l.rotate_left(1);
+            let notch = sq(1.).iter().map(|&p| p + DVec2::Y).collect();
+            let fitted = vec![
+                (0, (0..6).collect(), l.to_vec()),
+                (1, (6..10).collect(), notch),
+            ];
+            assert_eq!(overlapping(&fitted), vec![false, false]);
+        }
         // Neighbours sharing an edge don't overlap.
         let touching = vec![(0, vec![0, 1, 2, 3], sq(0.)), (1, vec![1, 4, 5, 2], sq(1.))];
         assert_eq!(overlapping(&touching), vec![false, false]);
