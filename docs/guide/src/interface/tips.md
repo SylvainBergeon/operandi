@@ -40,6 +40,8 @@ lesson says so.
 - **Show Me Where** draws a ring around the button the step is about, with its
   key. In the 3D view it rings the exact polygon, edge, point, item or handle. It
   stays until your next click or key.
+  If the spot is hidden, tiny or out of view, the camera goes there, and back to
+  your view after the step. Move the view yourself and it stays where you put it.
 - **Show Me** rings the button, does the step once and leaves the result up for
   you to look at. **My Turn**, a click or a key undoes it so you can do it.
   **Next Step** goes straight on to showing the next step and **Show the Rest**

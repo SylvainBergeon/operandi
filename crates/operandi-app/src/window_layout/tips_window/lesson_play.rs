@@ -15,6 +15,7 @@
 //! - Esc is the scene's: it drops the tool and doesn't end the lesson.
 use super::View;
 use super::lesson::{Detail, Lesson, Seen, VIEW};
+use super::lesson_camera::Away;
 use super::lesson_mouse::{Moving, draw_mouse};
 use crate::report_bug_dialog::Tips;
 use crate::toolbox::{Category, ToolSet};
@@ -58,7 +59,7 @@ pub(super) enum Did {
 
 /// The lesson that is on.
 pub(super) struct Playing {
-    lesson: Arc<Lesson>,
+    pub(super) lesson: Arc<Lesson>,
     /// The practice scene's tab, and the one the user came from.
     scene: u64,
     back: u64,
@@ -75,6 +76,8 @@ pub(super) struct Playing {
     /// Steps done.
     pub done: usize,
     demo: Option<Demo>,
+    /// The camera, while it is away to show a step's spot.
+    pub(super) away: Option<Away>,
     pub note: &'static str,
     /// What is off in the step to do now.
     pub hint: Option<String>,
@@ -234,6 +237,7 @@ impl Operandi {
             return;
         }
         if self.in_lesson(&on) {
+            self.camera_frame(ctx, &mut on);
             self.show_me_frame(ctx, &mut on);
             if on.demo.is_none() && !on.finished() {
                 let seen = Seen::of(self);
@@ -297,13 +301,16 @@ impl Operandi {
                 }
             }
             Did::ShowWhere => {
-                let on = self.tips.lessons.on.as_ref();
-                let on = on.filter(|on| self.in_lesson(on) && !on.finished());
-                if let Some(on) = on {
-                    let step = &on.lesson().steps[on.done];
-                    let (at, mark) = (step.at.clone(), step.mark.clone());
-                    self.show_where_in_lesson(&at, mark, false);
+                let Some(mut on) = self.tips.lessons.on.take() else {
+                    return;
+                };
+                if self.in_lesson(&on) && !on.finished() {
+                    let now = on.done;
+                    self.look_at_step(ctx, &mut on, now);
+                    let step = &on.lesson().steps[now];
+                    self.show_where_in_lesson(&step.at, step.mark.clone(), false);
                 }
+                self.tips.lessons.on = Some(on);
             }
             Did::MyTurn => {
                 self.end_show_me();
@@ -353,7 +360,7 @@ impl Operandi {
                             mouse: None,
                             between: BETWEEN,
                         };
-                        self.begin_step(ctx, &on, &mut demo);
+                        self.begin_step(ctx, &mut on, &mut demo);
                         on.demo = Some(demo);
                     }
                 }
@@ -414,6 +421,7 @@ impl Operandi {
             begun: false,
             done: 0,
             demo: None,
+            away: None,
             note: "",
             hint: None,
             ended: Default::default(),
@@ -525,12 +533,13 @@ impl Operandi {
     }
 
     /// Show Me begins its step: first where it happens, then what it does.
-    fn begin_step(&mut self, ctx: &Context, on: &Playing, demo: &mut Demo) {
+    fn begin_step(&mut self, ctx: &Context, on: &mut Playing, demo: &mut Demo) {
+        let look = LOOK + self.look_at_step(ctx, on, demo.step);
         let step = &on.lesson().steps[demo.step];
         self.show_where_in_lesson(&step.at, step.mark.clone(), true);
         demo.lines = on.lines(demo.step);
-        demo.next = ctx.input(|i| i.time) + LOOK;
-        demo.mouse = self.mouse_for(step, LOOK);
+        demo.next = ctx.input(|i| i.time) + look;
+        demo.mouse = self.mouse_for(step, look);
         let mouse = step.mouse.as_ref();
         let between = mouse.and_then(|mouse| mouse.between(demo.lines.len()));
         demo.between = between.unwrap_or(BETWEEN);
@@ -548,6 +557,9 @@ impl Operandi {
             let press = i.pointer.any_pressed() && !own;
             (i.time, press || i.events.iter().any(key))
         });
+        if let Some(moving) = &mut demo.mouse {
+            self.mouse_follows(moving, &on.lesson.steps[demo.step]);
+        }
         if let Some(moving) = &demo.mouse
             && !stopped
             && !draw_mouse(ctx, self.viewport_rect, moving, demo.next)

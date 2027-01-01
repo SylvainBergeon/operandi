@@ -76,7 +76,8 @@ in `lesson.rs`.
 
 ## What `mark` can ring
 
-One of these. The ring follows the view and the mesh.
+One of these. The ring follows the view and the mesh. When the spot is hidden,
+tiny or out of view, the camera goes there and comes back after the step.
 
 | | |
 |---|---|
