@@ -594,7 +594,7 @@ impl Operandi {
     /// leads to it, as on its step (`op_haul_field`).
     fn haul_past_greying(&self, owner: Owner, key: &str) -> bool {
         if owner == Owner::Session(haul::Session::Spiral) {
-            return crate::spiral_tool::WOUND.contains(&key);
+            return Self::winds_spiral(key);
         }
         let Some(live) = self.editor.session.live.as_ref() else {
             return false;

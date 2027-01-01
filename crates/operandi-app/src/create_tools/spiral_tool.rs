@@ -28,7 +28,7 @@ const LEAST_APART: f64 = 1e-6;
 const START_HINT: &str = "Spiral · click where it starts, then where it ends · then click on to extend it · green squares: radius · middle-click deletes · Shift-click starts a new one";
 
 /// The rows that wind the stretch after a point.
-pub(crate) const WOUND: [&str; 2] = ["spiral_turns", "spiral_spacing"];
+const WOUND: [&str; 2] = ["spiral_turns", "spiral_spacing"];
 
 /// What the Spiral tool holds besides what every Draw tool does.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -167,6 +167,11 @@ impl Operandi {
         (tool.kind == draw_tools::DrawKind::Spiral && self.shown_spiral().is_none())
             .then(|| tool.pending.first().copied())
             .flatten()
+    }
+
+    /// Whether row `key` winds the stretch after a point.
+    pub(crate) fn winds_spiral(key: &str) -> bool {
+        WOUND.contains(&key)
     }
 
     pub(crate) fn spiral_tool_on(&self) -> bool {
