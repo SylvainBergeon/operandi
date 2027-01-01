@@ -234,8 +234,8 @@ fn what_runs_along_a_spiral_follows_its_changes() {
         // How wide and how high the middles of the sections reach.
         let reach = |e: &Editor| {
             let mesh = final_mesh(e, id);
-            let all: Vec<DVec3> = mesh.vertices.iter().copied().collect();
-            let sections = all.chunks_exact(4).skip(copies);
+            let all: Vec<DVec3> = mesh.vertices.to_vec();
+            let sections = all.as_chunks::<4>().0.iter().skip(copies);
             sections.fold((0_f64, 0_f64), |(r, y), c| {
                 let middle = c.iter().sum::<DVec3>() / 4.;
                 (r.max(middle.x.hypot(middle.z)), y.max(middle.y))

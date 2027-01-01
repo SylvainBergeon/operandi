@@ -23,6 +23,8 @@ step in the [Mesh Stack](../panels/mesh-stack-tool-steps.md).
    - Middle-click a point to delete it. **Shift**+middle-click also deletes
      every point after it.
    - **Shift**-click in empty space to start another spiral.
+   - Drag away from the handles to change numbers: see
+     [Mouse drags](#mouse-drags).
 4. Press **Q**, or click **Drop**, to close the tool.
 
 While the tool is on, **Undo** takes back one click or drag at a time. Once
@@ -54,6 +56,24 @@ Click a point to see its own values.
 | **Start Angle** | Where around the first point the coil starts. | 0° |
 | **Flat** | Lays the coil flat at the first point, like a watch spring. If every **Radius** is the same, the first one becomes 0; turning **Flat** off gives it back. | Off |
 | **Points per Turn** | How many points the finished curve has each time around. | 12 |
+
+## Mouse drags
+
+Once there is a spiral, a drag anywhere off its handles changes the current
+point's numbers. More is right or up.
+
+| Drag | Sideways | Up and down |
+|---|---|---|
+| Right button, tool on | **Turns**, or **Spacing** when **Wind By** is on it | **Bias** |
+| Middle button, tool on | **Current Point** | **Radius** |
+| Left button, on the Mesh Stack step | **Radius** | nothing |
+| Middle button, on the Mesh Stack step | **Current Ring** | **Start Angle** |
+| Right button, on the Mesh Stack step | **Turns** or **Spacing** | **Bias** |
+
+On the last point, **Turns** and **Spacing** are the ones of the stretch that
+leads to it, so you can drag right after your first two clicks. To change what
+a drag does, use the mouse icon at the left of a number; see
+[Hauling](../interface/hauling.md).
 
 ## Exact spacing
 

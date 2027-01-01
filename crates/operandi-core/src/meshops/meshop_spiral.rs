@@ -340,6 +340,14 @@ pub(crate) fn ring_channel(values: &Value, key: &str) -> String {
     };
     own().unwrap_or_else(|| key.into())
 }
+pub(crate) fn hauled_channel(values: &Value, key: &str) -> Option<String> {
+    let n = RING_NUMBERS
+        .iter()
+        .find(|n| n.key == key && [TURNS, SPACING].contains(&key))?;
+    let o = options_of(values).ok()?;
+    let from = o.wound_from();
+    (from != o.current).then(|| format!("ring{}{}", o.rings[from].id, n.ending))
+}
 pub(crate) fn ring_channels(values: &Value) -> Vec<String> {
     let rings = options_of(values).map_or(Vec::new(), |o| o.rings);
     let of = |r: &SpiralRing| RING_NUMBERS.map(|n| format!("ring{}{}", r.id, n.ending));

@@ -218,6 +218,11 @@ impl SpiralOptions {
         o
     }
 
+    /// The ring whose turns a drag in the view changes: the current one, or
+    /// the one before the last, as nothing winds on from that.
+    pub fn wound_from(&self) -> usize {
+        self.current.min(self.last().saturating_sub(1))
+    }
     pub fn last(&self) -> usize {
         self.rings.len().saturating_sub(1)
     }

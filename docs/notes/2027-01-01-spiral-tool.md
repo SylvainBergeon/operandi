@@ -26,6 +26,11 @@
 - Undo: each click or drag is a step while the tool is on; dropping it joins
   them into one per spiral (`command_exec::join_gestures`), which Jason asked
   for after trying it. Curve, Bezier and B-Spline still leave one per click.
+- Hauls (Jason): `[[session]] Spiral` and the step's row in
+  `factory-hauls.toml`. On the last ring Turns and Spacing drive the stretch
+  before it (`SpiralOptions::wound_from`, `step_rings::hauled_channel`). The
+  tool's left button places points, so Radius is on the middle one there.
+- Tips: `27-spiral-1-draw` to `27-spiral-3-spacing`.
 - Icon: `curve-spiral` from the icon studio, blue in the toolbox and violet in
   the Mesh Stack.
 - Not done: closed spirals, bend handles on the line

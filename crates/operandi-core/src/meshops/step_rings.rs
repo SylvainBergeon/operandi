@@ -37,6 +37,13 @@ pub fn ring_channel(type_id: &str, values: &Value, key: &str) -> String {
     }
 }
 
+/// The channel a drag in the view changes for row `key` when that isn't the
+/// current ring's own: a Spiral's last ring winds nowhere, so there the drag
+/// changes the stretch that leads to it.
+pub fn hauled_channel(type_id: &str, values: &Value, key: &str) -> Option<String> {
+    (type_id == SPIRAL_ID).then(|| spiral::hauled_channel(values, key))?
+}
+
 /// Every ring's channels, first ring to last.
 pub(crate) fn ring_channels(type_id: &str, values: &Value) -> Vec<String> {
     match type_id {
@@ -47,7 +54,7 @@ pub(crate) fn ring_channels(type_id: &str, values: &Value) -> Vec<String> {
 }
 
 /// What a ring's channel holds; `None` when that ring is gone.
-pub(crate) fn ring_value(type_id: &str, values: &Value, channel: &str) -> Option<f64> {
+pub fn ring_value(type_id: &str, values: &Value, channel: &str) -> Option<f64> {
     match type_id {
         BEND_BOX_ID => bend_box::ring_value(values, channel),
         SPIRAL_ID => spiral::ring_value(values, channel),
@@ -57,7 +64,7 @@ pub(crate) fn ring_value(type_id: &str, values: &Value, channel: &str) -> Option
 
 /// The change to the step's values that sets a ring's channel; the ring
 /// that is current stays so.
-pub(crate) fn ring_changes(
+pub fn ring_changes(
     type_id: &str,
     values: &Value,
     channel: &str,

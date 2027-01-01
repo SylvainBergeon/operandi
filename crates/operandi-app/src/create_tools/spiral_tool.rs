@@ -13,6 +13,7 @@ use crate::form::Unit;
 use crate::spiral_drag::{Fresh, SpiralDrag, SpiralPart};
 use crate::tool_form::{self as tf, ToolForm};
 use crate::*;
+use operandi_core::haul::Button;
 use operandi_core::mesh_stack_editor::OpRef;
 use operandi_core::meshop_spiral::{COLLIDES, SPIRAL_ID, changes_to, options_of};
 use operandi_core::spiral::{
@@ -25,6 +26,9 @@ use operandi_core::spiral_shape::SpiralShape;
 /// go round.
 const LEAST_APART: f64 = 1e-6;
 const START_HINT: &str = "Spiral · click where it starts, then where it ends · then click on to extend it · green squares: radius · middle-click deletes · Shift-click starts a new one";
+
+/// The rows that wind the stretch after a point.
+pub(crate) const WOUND: [&str; 2] = ["spiral_turns", "spiral_spacing"];
 
 /// What the Spiral tool holds besides what every Draw tool does.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -165,6 +169,21 @@ impl Operandi {
             .flatten()
     }
 
+    pub(crate) fn spiral_tool_on(&self) -> bool {
+        (self.draw.as_ref()).is_some_and(|t| t.kind == draw_tools::DrawKind::Spiral)
+    }
+
+    /// Whether the Spiral tool's handles have a press at `pos` before any
+    /// haul: with the middle button only its points, which that deletes.
+    pub(crate) fn spiral_takes_press(&self, button: Button, pos: Pos2, r: Rect) -> bool {
+        self.spiral_tool_on()
+            && match self.spiral_hit(pos, r) {
+                Some(SpiralPart::Point(_)) => button != Button::Right,
+                Some(SpiralPart::Curve(..)) | None => false,
+                Some(_) => button == Button::Left,
+            }
+    }
+
     /// A press with the Spiral tool on (`button`: 0 left, 1 right, 2 middle).
     pub(crate) fn spiral_press(
         &mut self,
@@ -181,7 +200,7 @@ impl Operandi {
             Some(SpiralPart::Point(i)) => Some(i),
             _ => None,
         };
-        let deletes = button == 2 || (button == 0 && mode == DrawMode::Delete);
+        let deletes = (button == 2 && point.is_some()) || (button == 0 && mode == DrawMode::Delete);
         if deletes {
             if let Some(i) = point {
                 self.delete_spiral_point(i, button == 2 && modifiers.shift);
@@ -189,7 +208,9 @@ impl Operandi {
             return blocked;
         }
         if button != 0 {
-            return blocked;
+            // Off the points these haul (`presets/factory-hauls.toml`).
+            let hauls = self.haul_owner(crate::haul_view::BUTTONS[button as usize]);
+            return hauls.is_none().then_some(input::GestureKind::Blocked);
         }
         match part {
             Some(SpiralPart::Curve(after, share)) => {
@@ -447,7 +468,9 @@ impl Operandi {
         o.set_flat(new.flat);
         o.set_by_spacing(new.by_spacing);
         o.validate()?;
-        self.set_spiral(s.op, s.gesture, &o);
+        // A drag that changes a number over and over is one undo step.
+        let gesture = self.editor.history.undo_fold.unwrap_or(s.gesture);
+        self.set_spiral(s.op, gesture, &o);
         Ok(())
     }
 }
@@ -503,6 +526,8 @@ pub(crate) fn spiral_form(d: &DrawP, f: &mut ToolForm<DrawP>) {
     f.note(
         "Click: add a point after the current one · drag: move · Ctrl-drag: along one axis · \
          green square: radius · first ring: start angle · middle-click: delete · \
+         right-drag: Turns or Spacing, up for Bias · middle-drag: another point, up for \
+         Radius · \
          Shift-click: new spiral. It stays in the Mesh Stack as a Spiral step, so you can \
          change it later; freeze the stack for an ordinary curve",
     );
@@ -559,10 +584,18 @@ fn point_rows(o: &SpiralOptions, f: &mut ToolForm<DrawP>) {
         .collect(),
     );
     let ring = |d: &DrawP| *whole(d).picked();
+    // On the last point, where the row is greyed, a haul still changes the
+    // stretch that leads to it.
+    let wound = |d: &DrawP| whole(d).rings[whole(d).wound_from()];
     fn change(d: &mut DrawP, f: impl FnOnce(&mut operandi_core::spiral::SpiralRing)) {
         let o = whole_mut(d);
         let current = o.current.min(o.last());
         f(&mut o.rings[current]);
+    }
+    fn change_wound(d: &mut DrawP, f: impl FnOnce(&mut operandi_core::spiral::SpiralRing)) {
+        let o = whole_mut(d);
+        let from = o.wound_from();
+        f(&mut o.rings[from]);
     }
     f.field(
         tf::number(
@@ -592,12 +625,12 @@ fn point_rows(o: &SpiralOptions, f: &mut ToolForm<DrawP>) {
     if o.by_spacing {
         f.field(
             tf::number(
-                "spiral_spacing",
+                WOUND[1],
                 "Spacing",
                 Unit::Distance,
-                move |d: &DrawP| ring(d).spacing,
+                move |d: &DrawP| wound(d).spacing,
                 |d, v| {
-                    change(d, |r| r.spacing = v.max(LEAST_SPACING));
+                    change_wound(d, |r| r.spacing = v.max(LEAST_SPACING));
                     Ok(())
                 },
             )
@@ -608,12 +641,12 @@ fn point_rows(o: &SpiralOptions, f: &mut ToolForm<DrawP>) {
     } else {
         f.field(
         tf::number(
-            "spiral_turns",
+            WOUND[0],
             "Turns",
             Unit::Scalar,
-            move |d: &DrawP| ring(d).turns,
+            move |d: &DrawP| wound(d).turns,
             |d, v| {
-                change(d, |r| r.turns = v.max(0.));
+                change_wound(d, |r| r.turns = v.max(0.));
                 Ok(())
             },
         )

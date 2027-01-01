@@ -464,3 +464,69 @@ fn the_step_keeps_its_handles_once_the_tool_is_dropped() {
     let tool = b.a.draw.as_ref().unwrap();
     assert_eq!((tool.mode, tool.spiral.op), (DrawMode::Edit, Some(s.op)));
 }
+
+/// Jason, 2027-01-01: the tool's numbers haul too, each drag one undo step.
+/// On the last point, where two clicks leave it, Turns is the turns that
+/// lead there.
+#[test]
+fn drags_off_the_handles_haul_the_spirals_numbers() {
+    let mut b = Bench::with(DrawKind::Spiral);
+    let empty = b.spot(-300., 150.);
+    // Nothing to haul before there is a spiral.
+    b.press(
+        empty,
+        empty + vec2(80., 0.),
+        PointerButton::Secondary,
+        Modifiers::NONE,
+    );
+    assert!(b.a.shown_spiral().is_none());
+    b.click(b.spot(0., 120.));
+    b.click(b.spot(0., -120.));
+    let made = b.spiral().options;
+    let steps = b.undo_steps();
+    let haul = |b: &mut Bench, button, by| {
+        b.press(empty, empty + by, button, Modifiers::NONE);
+        b.spiral().options
+    };
+
+    let wound = haul(&mut b, PointerButton::Secondary, vec2(90., 0.));
+    assert!(wound.rings[0].turns > made.rings[0].turns, "{}", b.a.status);
+    assert_eq!((wound.current, wound.rings.len()), (1, 2));
+    assert_eq!(b.undo_steps(), steps + 1, "one drag, one undo step");
+    let biased = haul(&mut b, PointerButton::Secondary, vec2(0., -90.));
+    assert!(biased.rings[1].bias > 0., "{}", b.a.status);
+    let wide = haul(&mut b, PointerButton::Middle, vec2(0., -90.));
+    assert!(
+        wide.rings[1].radius > made.rings[1].radius,
+        "{}",
+        b.a.status
+    );
+    let first = haul(&mut b, PointerButton::Middle, vec2(-90., 0.));
+    assert_eq!(first.current, 0, "{}", b.a.status);
+    assert_eq!(first.rings.len(), 2, "a middle drag deletes nothing");
+
+    let mut spaced = b.spiral().options;
+    spaced.set_by_spacing(true);
+    let op = b.spiral().op;
+    assert!(b.a.set_spiral(op, 1, &spaced));
+    let spaced = b.spiral().options;
+    let apart = haul(&mut b, PointerButton::Secondary, vec2(60., 0.));
+    assert!(
+        apart.rings[0].spacing > spaced.rings[0].spacing,
+        "{}",
+        b.a.status
+    );
+    assert!(apart.rings[0].turns < spaced.rings[0].turns);
+
+    // Dropped, the step takes the same drags, and the tool was one undo.
+    b.a.drop_draw();
+    assert_eq!(b.undo_steps(), 1);
+    b.frame(vec![]);
+    let op = b.a.picked_mesh_op().expect("the step stays picked");
+    b.a.op_haul_set(op, 9, &[("ringCurrent".into(), 2.)])
+        .unwrap();
+    let before = b.spiral().options.rings[0].spacing;
+    haul(&mut b, PointerButton::Secondary, vec2(60., 0.));
+    let after = b.spiral().options.rings[0].spacing;
+    assert!(after > before, "{before} to {after}: {}", b.a.status);
+}
