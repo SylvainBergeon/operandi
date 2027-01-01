@@ -58,6 +58,9 @@ impl Test {
         self.frame(vec![pointer(at, true, Modifiers::NONE)]);
         self.frame(vec![pointer(at, false, Modifiers::NONE)]);
         self.frame(vec![]);
+        // The page may scroll to its buttons.
+        self.frame(vec![]);
+        self.frame(vec![]);
     }
 
     fn rect(&self, name: &str) -> Option<Rect> {
@@ -643,9 +646,10 @@ fn the_buttons_stay_in_view() {
         t.click("My Turn");
         t.frame(vec![]);
         let button = t.rect("Skip Step").unwrap();
+        let page = t.a.tips.lessons.page.unwrap();
         assert!(
-            t.a.tips.lessons.page.unwrap().contains_rect(button),
-            "step {step}"
+            page.contains_rect(button),
+            "step {step}: {button:?} in {page:?}"
         );
         t.click("Skip Step");
         assert_eq!(t.done(), step + 1);

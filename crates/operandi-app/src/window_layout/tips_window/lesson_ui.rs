@@ -213,7 +213,7 @@ impl Operandi {
             before
         });
         if before != Some(shows) {
-            ui.scroll_to_rect(buttons, None);
+            ui.scroll_to_rect_animation(buttons, None, egui::style::ScrollAnimation::none());
         }
     }
 
