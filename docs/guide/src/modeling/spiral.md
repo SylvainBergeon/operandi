@@ -45,13 +45,32 @@ Click a point to see its own values.
 | **Current Point** | Which point the next values belong to. | the last one |
 | **Position** | The point's place (X, Y, Z). | where you clicked |
 | **Radius** | How wide the coil is at the point. It blends to the next point's. 0 draws the coil to a point. | a quarter of the distance between your first two clicks |
+| **Wind By** | For the whole spiral. **Turns**: you say how many coils each stretch has. **Spacing**: you type the exact distance from one coil to the next, and the **Turns** row becomes a **Spacing** row. See [Exact spacing](#exact-spacing). | Turns |
 | **Turns** | How many times it goes around from this point to the next one. Parts of a turn are fine. Greyed on the last point. | 12 |
+| **Spacing** | With **Wind By** on **Spacing**: the distance from one coil to the next, along the center line, up to the next point. Greyed on the last point. | the spacing it had |
 | **Bias** | Above 0 % the turns gather near this point; below 0 % they keep away from it. The number of turns stays the same. | 0 % |
 | **Easing** | How gradually the radius and the spacing of the coils change at each point. At 0 % they change at once. | 100 % |
 | **Direction** | **Counterclockwise** or **Clockwise**, looking back from the end of the spiral to its start. | Counterclockwise |
 | **Start Angle** | Where around the first point the coil starts. | 0° |
 | **Flat** | Lays the coil flat at the first point, like a watch spring. If every **Radius** is the same, the first one becomes 0; turning **Flat** off gives it back. | Off |
 | **Points per Turn** | How many points the finished curve has each time around. | 12 |
+
+## Exact spacing
+
+For a screw thread, or anything that has to fit:
+
+1. Set **Wind By** to **Spacing**. Each stretch keeps the average spacing it
+   had.
+2. Type the **Spacing**, the **Radius** of each point and their
+   **Position**s.
+3. Set **Points per Turn** to 24 or more. The curve's points are always
+   exactly on the radius and spacing you typed. Between them it strays by up
+   to about 0.4 % of the radius at 12 points per turn, and 0.03 % at 24.
+
+The coils are then even, and the radius changes in a straight line from
+point to point, as on a tapered thread. **Easing** and **Bias** do nothing,
+so they are greyed. When you move a point the spacing stays and the number of
+turns changes; the status line shows it.
 
 ## Change it later
 

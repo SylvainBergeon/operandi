@@ -2226,10 +2226,10 @@ impl Operandi {
                 // The form comes from the op's type (KIT-4: kits describe
                 // their forms, the app draws them).
                 for f in def.fields() {
-                    if f.kind == FieldKind::Hidden {
+                    let key: &str = &f.key;
+                    if f.kind == FieldKind::Hidden || def.field_replaced(key, &values) {
                         continue;
                     }
-                    let key: &str = &f.key;
                     let label: &str = &f.label;
                     let value = values.get(key).cloned().unwrap_or_default();
                     let default = defaults.get(key).cloned().unwrap_or_default();

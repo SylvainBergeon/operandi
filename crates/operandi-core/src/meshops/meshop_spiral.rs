@@ -15,8 +15,8 @@ use crate::curves::CurveKind;
 use crate::mesh_stack_builtin::{check, choice, count, distance};
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote, Typed, TypedOp};
 use crate::spiral::{
-    FEWEST_RINGS, LAST_RING_TURNS, LEAST_POINTS_PER_TURN, MOST_POINTS_PER_TURN, MOST_RINGS,
-    SpiralOptions, SpiralRing,
+    EVEN_COILS, FEWEST_RINGS, LAST_RING_TURNS, LEAST_POINTS_PER_TURN, LEAST_SPACING,
+    MOST_POINTS_PER_TURN, MOST_RINGS, SPACING_DECIDES, SpiralOptions, SpiralRing,
 };
 use crate::{Mesh, Result};
 use glam::DQuat;
@@ -33,6 +33,11 @@ const COUNT: &str = "ringCount";
 const CURRENT: &str = "ringCurrent";
 const FLAT: &str = "flat";
 const ROUND_START: &str = "roundStart";
+const WIND_BY: &str = "windBy";
+/// What `windBy` says for Spacing; 0 is Turns.
+const BY_SPACING: u32 = 1;
+const TURNS: &str = "ringTurns";
+const SPACING: &str = "ringSpacing";
 
 /// One number of a ring: its row's key, the ending of its channel's name,
 /// and how to read and set it as the row keeps it.
@@ -42,7 +47,7 @@ struct RingNumber {
     get: fn(&SpiralRing) -> f64,
     set: fn(&mut SpiralRing, f64),
 }
-const RING_NUMBERS: [RingNumber; 6] = [
+const RING_NUMBERS: [RingNumber; 7] = [
     RingNumber {
         key: "ringX",
         ending: "X",
@@ -68,7 +73,7 @@ const RING_NUMBERS: [RingNumber; 6] = [
         set: |r, v| r.radius = v.max(0.),
     },
     RingNumber {
-        key: "ringTurns",
+        key: TURNS,
         ending: "Turns",
         get: |r| r.turns,
         set: |r, v| r.turns = v.max(0.),
@@ -78,6 +83,12 @@ const RING_NUMBERS: [RingNumber; 6] = [
         ending: "Bias",
         get: |r| r.bias,
         set: |r, v| r.bias = v.clamp(-1., 1.),
+    },
+    RingNumber {
+        key: SPACING,
+        ending: "Spacing",
+        get: |r| r.spacing,
+        set: |r, v| r.spacing = v.max(LEAST_SPACING),
     },
 ];
 
@@ -93,6 +104,11 @@ pub struct SpiralOp {
     pub ring_radius: f64,
     pub ring_turns: f64,
     pub ring_bias: f64,
+    #[serde(default)]
+    pub ring_spacing: f64,
+    /// 0 the rings' Turns, 1 their Spacing.
+    #[serde(default)]
+    pub wind_by: u32,
     pub easing: f64,
     /// 0 counterclockwise, 1 clockwise.
     pub direction: u32,
@@ -106,13 +122,26 @@ pub struct SpiralOp {
 }
 impl Default for SpiralOp {
     fn default() -> Self {
-        Self::from(&SpiralOptions::default())
+        // On the first ring, whose Turns go somewhere.
+        Self::from(&SpiralOptions {
+            current: 0,
+            ..SpiralOptions::default()
+        })
     }
 }
 impl From<&SpiralOptions> for SpiralOp {
     fn from(o: &SpiralOptions) -> Self {
-        let [ring_x, ring_y, ring_z, ring_radius, ring_turns, ring_bias] =
-            RING_NUMBERS.map(|n| (n.get)(o.picked()));
+        let mut o = o.clone();
+        o.settle();
+        let [
+            ring_x,
+            ring_y,
+            ring_z,
+            ring_radius,
+            ring_turns,
+            ring_bias,
+            ring_spacing,
+        ] = RING_NUMBERS.map(|n| (n.get)(o.picked()));
         Self {
             ring_current: o.current as u32 + 1,
             ring_count: o.rings.len() as u32,
@@ -122,6 +151,8 @@ impl From<&SpiralOptions> for SpiralOp {
             ring_radius,
             ring_turns,
             ring_bias,
+            ring_spacing,
+            wind_by: if o.by_spacing { BY_SPACING } else { 0 },
             easing: o.easing,
             direction: u32::from(o.clockwise),
             start_angle: o.start_angle.to_radians(),
@@ -139,12 +170,16 @@ impl SpiralOp {
         if self.direction > 1 {
             return Err("Direction must be 0 (Counterclockwise) or 1 (Clockwise)".into());
         }
-        let o = SpiralOptions {
+        if self.wind_by > BY_SPACING {
+            return Err("Wind By must be 0 (Turns) or 1 (Spacing)".into());
+        }
+        let mut o = SpiralOptions {
             rings: self.rings.clone(),
             current: (self.ring_current as usize)
                 .saturating_sub(1)
                 .min(self.rings.len().saturating_sub(1)),
             easing: self.easing,
+            by_spacing: self.wind_by == BY_SPACING,
             clockwise: self.direction == 1,
             start_angle: self.start_angle.to_degrees(),
             flat: self.flat,
@@ -152,6 +187,7 @@ impl SpiralOp {
             frame: self.frame,
             round_start: self.round_start,
         };
+        o.settle();
         o.validate()?;
         Ok(o)
     }
@@ -162,7 +198,19 @@ impl TypedOp for SpiralOp {
     }
     fn field_unavailable(key: &str, values: &Value) -> Option<String> {
         let o = options_of(values).ok()?;
-        (key == "ringTurns" && o.current == o.last()).then(|| LAST_RING_TURNS.into())
+        if [TURNS, SPACING].contains(&key) && o.current == o.last() {
+            return Some(LAST_RING_TURNS.into());
+        }
+        match key {
+            TURNS if o.by_spacing => Some(SPACING_DECIDES.into()),
+            "easing" | "ringBias" if o.by_spacing => Some(EVEN_COILS.into()),
+            _ => None,
+        }
+    }
+    /// Wind By turns the Turns row into a Spacing one (Jason, 2027-01-01).
+    fn field_replaced(key: &str, values: &Value) -> bool {
+        let by_spacing = values.get(WIND_BY).and_then(Value::as_u64) == Some(BY_SPACING.into());
+        (key == TURNS && by_spacing) || (key == SPACING && !by_spacing)
     }
     /// The rows show the current ring, whatever a file or script says.
     fn upgrade(_version: u32, values: &mut Value) {
@@ -205,7 +253,7 @@ pub fn changes_to(o: &SpiralOptions) -> Map<String, Value> {
 /// Writes the rings of `o` and the rows that follow them.
 fn show_rings(o: &SpiralOptions, map: &mut Map<String, Value>) {
     let all = changes_to(o);
-    let about_rings = |k: &str| [RINGS, FLAT, ROUND_START].contains(&k) || follows_ring(k);
+    let about_rings = |k: &str| [RINGS, FLAT, ROUND_START, WIND_BY].contains(&k) || follows_ring(k);
     map.extend(all.into_iter().filter(|(k, _)| about_rings(k)));
 }
 
@@ -217,7 +265,8 @@ pub(crate) fn rings_follow(
     map: &mut Map<String, Value>,
 ) -> Result<()> {
     let whole = changes.contains_key(RINGS);
-    if !whole && !changes.keys().any(|k| k == FLAT || follows_ring(k)) {
+    let about_rings = |k: &String| k == FLAT || k == WIND_BY || follows_ring(k);
+    if !whole && !changes.keys().any(about_rings) {
         return Ok(());
     }
     let given = |key: &str| -> Result<Option<f64>> {
@@ -232,6 +281,13 @@ pub(crate) fn rings_follow(
     if let Some(flat) = flat {
         values.insert(FLAT.into(), (!flat).into());
     }
+    let wind_by = (!whole)
+        .then(|| changes.get(WIND_BY).and_then(Value::as_u64))
+        .flatten()
+        .filter(|&by| by <= BY_SPACING.into());
+    if let Some(by) = wind_by {
+        values.insert(WIND_BY.into(), (u64::from(BY_SPACING) - by).into());
+    }
     values.insert(CURRENT.into(), 1.into());
     let op: SpiralOp = serde_json::from_value(Value::Object(values)).map_err(|e| e.to_string())?;
     let mut o = op.options()?;
@@ -240,6 +296,9 @@ pub(crate) fn rings_follow(
     o.current = ((current - 1.).max(0.) as usize).min(o.last());
     if let Some(flat) = flat {
         o.set_flat(flat);
+    }
+    if let Some(by) = wind_by {
+        o.set_by_spacing(by == u64::from(BY_SPACING));
     }
     if !whole {
         if let Some(n) = given(COUNT)? {
@@ -319,7 +378,9 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
                 distance("ringY", "Position Y"),
                 distance("ringZ", "Position Z"),
                 distance("ringRadius", "Radius"),
-                plain("ringTurns", "Turns", FieldKind::Number),
+                choice(WIND_BY, "Wind By", &["Turns", "Spacing"]),
+                plain(TURNS, "Turns", FieldKind::Number),
+                distance(SPACING, "Spacing"),
                 plain("ringBias", "Bias", FieldKind::Percent),
                 plain("easing", "Easing", FieldKind::Percent),
                 choice("direction", "Direction", &["Counterclockwise", "Clockwise"]),

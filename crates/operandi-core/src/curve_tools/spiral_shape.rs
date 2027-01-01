@@ -303,6 +303,22 @@ fn plain_joints(o: &SpiralOptions, lengths: &[f64]) -> Vec<Joint> {
         .collect()
 }
 
+/// The two sides of a stretch with even coils and a straight run of radius.
+fn even_joint(turns: f64, radii: [f64; 2], length: f64) -> Joint {
+    Joint {
+        pace: [turns / length; 2],
+        widen: [(radii[1] - radii[0]) / length; 2],
+    }
+}
+
+/// How long each stretch of the center line of `o` is. It has to have two
+/// rings; its turns and radii don't matter.
+pub(super) fn line_lengths(o: &SpiralOptions) -> Vec<f64> {
+    let points: Vec<DVec3> = o.rings.iter().map(|r| r.at).collect();
+    let lines = carried_line(o, center_line(&points));
+    lines.iter().map(|l| node_lengths(l)[NODES]).collect()
+}
+
 /// The measured center line: node lengths for each stretch.
 fn node_lengths(line: &[DVec3; 4]) -> Vec<f64> {
     let mut total = 0.;
@@ -358,6 +374,22 @@ impl SpiralShape {
                 })
                 .collect();
             let (a, b) = (joints[i], joints[i + 1]);
+            let eased = Joint {
+                pace: [
+                    a.pace[AFTER] * ring.carry.pace[AFTER],
+                    b.pace[BEFORE] * next.carry.pace[BEFORE],
+                ],
+                widen: [
+                    a.widen[AFTER] + ring.carry.widen[AFTER],
+                    b.widen[BEFORE] + next.carry.widen[BEFORE],
+                ],
+            };
+            let radius = [ring.radius, next.radius];
+            let (Joint { pace, widen }, weight) = if o.by_spacing {
+                (even_joint(ring.turns, radius, lengths[i]), 1.)
+            } else {
+                (eased, ring.carry.weight)
+            };
             stretches.push(Stretch {
                 line,
                 lengths: lengths_to,
@@ -366,16 +398,10 @@ impl SpiralShape {
                 from,
                 turns_from,
                 turns: ring.turns,
-                pace: [
-                    a.pace[AFTER] * ring.carry.pace[AFTER],
-                    b.pace[BEFORE] * next.carry.pace[BEFORE],
-                ],
-                weight: ring.carry.weight,
-                radius: [ring.radius, next.radius],
-                widen: [
-                    a.widen[AFTER] + ring.carry.widen[AFTER],
-                    b.widen[BEFORE] + next.carry.widen[BEFORE],
-                ],
+                pace,
+                weight,
+                radius,
+                widen,
             });
             from += lengths[i];
             turns_from += ring.turns;
@@ -392,6 +418,11 @@ impl SpiralShape {
     /// How long each stretch of the center line is.
     pub fn lengths(&self) -> Vec<f64> {
         self.stretches.iter().map(|s| s.lengths[NODES]).collect()
+    }
+
+    /// Turns of stretch `index`.
+    pub fn turns(&self, index: usize) -> f64 {
+        self.stretches[index].turns
     }
 
     /// Where ring `index` is.

@@ -208,7 +208,7 @@ left = { sideways = ["size.X", "size.Y"] }
 [[meshop]]
 tool = "curve.spiral.item"
 left = { sideways = "ringRadius" }
-middle = { sideways = "ringCurrent", up = "easing" }
+middle = { sideways = "ringCurrent", up = "startAngle" }
 right = { sideways = "ringTurns", up = "ringBias" }
 
 [[meshop]]

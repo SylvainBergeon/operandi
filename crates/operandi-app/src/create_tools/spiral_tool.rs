@@ -16,8 +16,8 @@ use crate::*;
 use operandi_core::mesh_stack_editor::OpRef;
 use operandi_core::meshop_spiral::{COLLIDES, SPIRAL_ID, changes_to, options_of};
 use operandi_core::spiral::{
-    FEWEST_RINGS, LAST_RING_TURNS, LEAST_POINTS_PER_TURN, MOST_POINTS_PER_TURN, MOST_RINGS,
-    SpiralOptions, TWO_RINGS_STAY,
+    EVEN_COILS, FEWEST_RINGS, LAST_RING_TURNS, LEAST_POINTS_PER_TURN, LEAST_SPACING,
+    MOST_POINTS_PER_TURN, MOST_RINGS, SpiralOptions, TWO_RINGS_STAY,
 };
 use operandi_core::spiral_shape::SpiralShape;
 
@@ -397,7 +397,10 @@ impl Operandi {
         let scale = s.scale();
         let points = self.panel_points(&s.points());
         let mut o = s.options;
-        o.rings.iter_mut().for_each(|r| r.radius *= scale);
+        for ring in &mut o.rings {
+            ring.radius *= scale;
+            ring.spacing *= scale;
+        }
         Some((o, points))
     }
 
@@ -430,6 +433,9 @@ impl Operandi {
                 if new.radius != old.radius {
                     ring.radius = new.radius / s.scale();
                 }
+                if new.spacing != old.spacing {
+                    ring.spacing = new.spacing / s.scale();
+                }
                 (ring.turns, ring.bias) = (new.turns, new.bias);
             }
             o.current = new.current;
@@ -439,6 +445,7 @@ impl Operandi {
         o.start_angle = new.start_angle;
         o.points_per_turn = new.points_per_turn;
         o.set_flat(new.flat);
+        o.set_by_spacing(new.by_spacing);
         o.validate()?;
         self.set_spiral(s.op, s.gesture, &o);
         Ok(())
@@ -450,6 +457,9 @@ pub(crate) fn point_status(o: &SpiralOptions) -> String {
     let ring = o.picked();
     let turns = if o.current == o.last() {
         String::new()
+    } else if o.by_spacing {
+        let spacing = workspace::number_text(ring.spacing, " m");
+        format!(", Spacing {spacing}, {:.4} turns to the next", ring.turns)
     } else {
         format!(", {:.4} turns to the next", ring.turns)
     };
@@ -489,7 +499,7 @@ pub(crate) fn spiral_form(d: &DrawP, f: &mut ToolForm<DrawP>) {
             f.note(format!("{COLLIDES}."));
         }
     }
-    whole_rows(f);
+    whole_rows(whole(d).by_spacing, f);
     f.note(
         "Click: add a point after the current one · drag: move · Ctrl-drag: along one axis · \
          green square: radius · first ring: start angle · middle-click: delete · \
@@ -569,6 +579,34 @@ fn point_rows(o: &SpiralOptions, f: &mut ToolForm<DrawP>) {
         .mini(),
     )
     .field(
+        tf::choice(
+            "spiral_wind_by",
+            "Wind By",
+            &[(false, "Turns"), (true, "Spacing")],
+            |d: &DrawP| whole(d).by_spacing,
+            // Publishing it works the other numbers out.
+            |d, on| whole_mut(d).by_spacing = on,
+        )
+        .tip("For the whole spiral. Turns: how many coils from each point to the next. Spacing: an exact distance from one coil to the next, for screw threads; the coils are then even, and the turns follow"),
+    );
+    if o.by_spacing {
+        f.field(
+            tf::number(
+                "spiral_spacing",
+                "Spacing",
+                Unit::Distance,
+                move |d: &DrawP| ring(d).spacing,
+                |d, v| {
+                    change(d, |r| r.spacing = v.max(LEAST_SPACING));
+                    Ok(())
+                },
+            )
+            .tip("From one coil to the next, measured along the center line, up to the next point. It stays when you move a point, and the turns change")
+            .enabled_if(current != last, LAST_RING_TURNS)
+            .mini(),
+        );
+    } else {
+        f.field(
         tf::number(
             "spiral_turns",
             "Turns",
@@ -582,8 +620,9 @@ fn point_rows(o: &SpiralOptions, f: &mut ToolForm<DrawP>) {
         .tip("How many times it goes round from this point to the next one. Parts of a turn are fine")
         .enabled_if(current != last, LAST_RING_TURNS)
         .mini(),
-    )
-    .field(
+        );
+    }
+    f.field(
         tf::percent(
             "spiral_bias",
             "Bias",
@@ -594,11 +633,12 @@ fn point_rows(o: &SpiralOptions, f: &mut ToolForm<DrawP>) {
                 Ok(())
             },
         )
-        .tip("Above 0 the turns gather near this point, below 0 they keep away from it. Their number stays the same"),
+        .tip("Above 0 the turns gather near this point, below 0 they keep away from it. Their number stays the same")
+        .enabled_if(!o.by_spacing, EVEN_COILS),
     );
 }
 
-fn whole_rows(f: &mut ToolForm<DrawP>) {
+fn whole_rows(by_spacing: bool, f: &mut ToolForm<DrawP>) {
     f.separator()
         .field(
             tf::percent(
@@ -611,7 +651,8 @@ fn whole_rows(f: &mut ToolForm<DrawP>) {
                     Ok(())
                 },
             )
-            .tip("How gradually the radius and the spacing change at each point. 0 % changes them at once"),
+            .tip("How gradually the radius and the spacing change at each point. 0 % changes them at once")
+            .enabled_if(!by_spacing, EVEN_COILS),
         )
         .field(tf::choice(
             "spiral_direction",

@@ -233,3 +233,80 @@ fn it_saves_and_opens_the_same() {
     let text = serde_json::to_string(&o).unwrap();
     assert_eq!(serde_json::from_str::<SpiralOptions>(&text).unwrap(), o);
 }
+
+/// Spacing for screw threads (Jason, 2027-01-01).
+#[test]
+fn spacing_is_exact_and_stays_when_a_ring_moves() {
+    // M8: 1.25 mm from one turn to the next, 20 mm long.
+    let mut o = SpiralOptions::between(DVec3::ZERO, v(0., 0.02, 0.));
+    o.set_by_spacing(true);
+    assert!((o.rings[0].turns - 12.).abs() < 1e-9);
+    assert!((o.rings[0].spacing - 0.02 / 12.).abs() < 1e-12);
+    o.rings[0].spacing = 0.00125;
+    o.settle();
+    assert!((o.rings[0].turns - 16.).abs() < 1e-9);
+    let points = o.shape().unwrap().points().unwrap();
+    for (n, p) in points.iter().enumerate() {
+        assert!((p.y - 0.00125 * n as f64 / 12.).abs() < 1e-12, "point {n}");
+        assert!((p.x.hypot(p.z) - o.rings[0].radius).abs() < 1e-12);
+    }
+    o.rings[1].at.y = 0.03;
+    o.settle();
+    assert!((o.rings[0].turns - 24.).abs() < 1e-9);
+    assert_eq!(o.rings[0].spacing, 0.00125);
+    // Going on keeps it too.
+    o.add_after(1, v(0., 0.04, 0.)).unwrap();
+    assert!((o.rings[1].turns - 8.).abs() < 1e-9);
+}
+
+#[test]
+fn spaced_coils_are_even_whatever_easing_and_bias_say() {
+    let mut o = bent();
+    let turns: Vec<f64> = o.rings.iter().map(|r| r.turns).collect();
+    o.set_by_spacing(true);
+    // The average gap of each stretch stays.
+    for (ring, was) in o.rings.iter().zip(&turns).take(3) {
+        assert!((ring.turns - was).abs() < 1e-9);
+    }
+    let mut plain = o.clone();
+    plain.easing = 1.;
+    plain.rings.iter_mut().for_each(|r| r.bias = 0.);
+    same(&o, &plain, 1e-12);
+    let (shape, lengths) = (o.shape().unwrap(), o.shape().unwrap().lengths());
+    for (i, length) in lengths.iter().enumerate() {
+        let from = shape.coil_at(i, 0.).1;
+        for share in [0.1, 0.35, 0.8] {
+            let want = length * share / o.rings[i].spacing;
+            assert!((shape.coil_at(i, share).1 - from - want).abs() < 1e-9);
+        }
+    }
+    // A ring on the line changes nothing, and back to Turns keeps the count.
+    let mut cut = o.clone();
+    cut.insert(1, 0.3).unwrap();
+    assert_eq!(cut.rings[1].spacing, cut.rings[2].spacing);
+    same(&o, &cut, 1e-7);
+    let all = cut.all_turns();
+    cut.set_by_spacing(false);
+    assert!((cut.all_turns() - all).abs() < 1e-9);
+    o.shape().unwrap();
+}
+
+#[test]
+fn spacing_copes_with_no_turns_and_points_on_one_spot() {
+    let mut o = bent();
+    o.rings[0].turns = 0.;
+    o.rings[2].at = o.rings[1].at;
+    o.set_by_spacing(true);
+    assert!(
+        o.rings
+            .iter()
+            .all(|r| r.spacing > 0. && r.spacing.is_finite())
+    );
+    o.shape().unwrap().points().unwrap();
+    o.rings[1].spacing = 0.;
+    assert_eq!(o.validate().unwrap_err(), "Spacing must be more than 0");
+    o.rings[1].spacing = 1e-9;
+    assert!(o.shape().is_ok(), "nothing to go along");
+    o.rings[2].at.x += 1.;
+    assert!(o.shape().unwrap_err().contains("larger Spacing"));
+}

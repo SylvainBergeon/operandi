@@ -14,6 +14,12 @@ to adjust after trying it (`curve_tools/spiral.rs`).
 - **SPI-Q04 (open, for Jason).** Should the center line get Bezier handles to
   bend it by hand? Today it is the Curve tool's own smooth curve through the
   points, without handles.
+- **SPI-Q06 (open, for Jason).** With **Wind By** on Spacing (Jason,
+  2027-01-01) the radius runs straight from ring to ring, because Easing is
+  off. Is that what a tapered coil should do?
+- **SPI-Q07 (open, for Jason).** With **Flat** on, Spacing is still measured
+  along the center line, not between the flat coils. Should it be the gap
+  between the flat coils instead?
 - **SPI-Q05 (answered 2027-01-01, Jason).** How many turns does a click that
   goes on from the end give? As many as keep the coil spacing of the stretch
   before it.

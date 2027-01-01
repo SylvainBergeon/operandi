@@ -1,6 +1,6 @@
 ## What's new
 
-- **Spiral** is a new curve tool (**Curve** tab, and under **Curve** in **Main > Draw**): click a start and an end for a coil with 12 turns, and go on clicking to extend it along a smooth line. Every point has its own **Radius**, **Turns** and **Bias**, with handles to drag in the view.
+- **Spiral** is a new curve tool (**Curve** tab, and under **Curve** in **Main > Draw**): click a start and an end for a coil with 12 turns, and go on clicking to extend it along a smooth line. Every point has its own **Radius**, **Turns** and **Bias**, with handles to drag in the view. Set **Wind By** to **Spacing** to type an exact distance between coils, for screw threads.
 - The spiral stays in the **Mesh Stack** as a **Spiral** step, so you can change or animate it later. Add **Strand Tubes** above it for a solid wire.
 
 ## Build log
@@ -19,6 +19,10 @@
   step's. Points land and move through the Curve tool's own code
   (`place_draw_point`, `dragged_beside`). Handles: `viewport/spiral_view.rs`.
 - Tests: `spiral_tests.rs`, `tests/spiral_step.rs`, `spiral_tool_tests.rs`.
+- Wind By (Jason, after the first try): Turns, or an exact Spacing per ring for
+  screw threads. The turns then follow (`SpiralOptions::settle`), coils are
+  even and the radius runs straight; Easing and Bias grey out. The Turns row
+  becomes the Spacing row (`OpDef::field_replaced`).
 - Undo: each click or drag is a step while the tool is on; dropping it joins
   them into one per spiral (`command_exec::join_gestures`), which Jason asked
   for after trying it. Curve, Bezier and B-Spline still leave one per click.

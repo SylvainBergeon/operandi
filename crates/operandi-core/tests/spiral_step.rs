@@ -157,3 +157,117 @@ fn coils_in_a_tight_bend_are_mentioned() {
     let now = e.mesh_stack.current(&e.scene, e.scene.item(item).unwrap());
     assert!(format!("{:?}", now.unwrap().statuses).contains(COLLIDES));
 }
+
+/// Wind By: Spacing in the step's rows (Jason, 2027-01-01).
+#[test]
+fn a_typed_spacing_decides_the_turns() {
+    let (mut e, item, op) = started();
+    let row = |e: &Editor, key: &str| values(e, op)[key].as_f64().unwrap();
+    let before = ok(&e, item);
+    set(&mut e, op, json!({ "ringCurrent": 1, "windBy": 1 })).unwrap();
+    for (p, q) in before.vertices.iter().zip(&ok(&e, item).vertices) {
+        assert!(p.distance(*q) < 1e-9, "even coils stay where they were");
+    }
+    set(&mut e, op, json!({ "ringSpacing": 0.05 })).unwrap();
+    assert!((row(&e, "ringTurns") - 20.).abs() < 1e-9);
+    set(&mut e, op, json!({ "ringCurrent": 2, "ringY": 2 })).unwrap();
+    assert!((options(&e, op).rings[0].turns - 40.).abs() < 1e-9);
+    set(&mut e, op, json!({ "ringCurrent": 1 })).unwrap();
+    let kind = &e.scene.item(item).unwrap().mesh_stack.as_ref().unwrap().ops[0].kind;
+    let (def, now) = (kind.def().unwrap(), kind.values());
+    for greyed in ["easing", "ringBias"] {
+        assert!(def.field_unavailable(greyed, &now).is_some(), "{greyed}");
+    }
+    assert!(def.field_replaced("ringTurns", &now) && !def.field_replaced("ringSpacing", &now));
+    // Back to turns: as many as it had.
+    set(&mut e, op, json!({ "windBy": 0 })).unwrap();
+    assert!((row(&e, "ringTurns") - 40.).abs() < 1e-9);
+    assert!(set(&mut e, op, json!({ "windBy": 2 })).is_err());
+    // A step saved before there was a Spacing opens as it was.
+    let mut old = values(&e, op);
+    let map = old.as_object_mut().unwrap();
+    map.remove("windBy");
+    map.remove("ringSpacing");
+    for ring in map["rings"].as_array_mut().unwrap() {
+        ring.as_object_mut().unwrap().remove("spacing");
+    }
+    assert!((options_of(&old).unwrap().all_turns() - 40.).abs() < 1e-9);
+}
+
+/// A flat profile, 0.6 wide (X) and 0.4 deep (Z), in a mesh of its own.
+fn with_profile(e: &mut Editor) -> u64 {
+    e.scene.new_mesh().unwrap();
+    let id = e.scene.items.last().unwrap().id;
+    let corners = [(-0.3, -0.2), (-0.3, 0.2), (0.3, 0.2), (0.3, -0.2)];
+    let mut quad = Mesh {
+        vertices: corners.iter().map(|&(x, z)| DVec3::new(x, 0., z)).collect(),
+        ..Default::default()
+    };
+    quad.faces.push(Face {
+        vertices: vec![0, 1, 2, 3],
+        uv: None,
+        material: "M".into(),
+        smooth: false,
+        part: None,
+        material_label: None,
+    });
+    e.scene.item_mut(id).unwrap().mesh = quad.into();
+    id
+}
+fn final_mesh(e: &Editor, item: u64) -> Mesh {
+    let s = e.evaluated(evaluate::Purpose::Final);
+    s.item(item).unwrap().mesh.open().clone()
+}
+
+/// The spiral drives steps in another mesh (Jason, 2027-01-01): a profile
+/// swept along it, or copied on it, follows every change.
+#[test]
+fn what_runs_along_a_spiral_follows_its_changes() {
+    for (tool, copies) in [("curve.extrude.item", 0), ("curve.clone.item", 1)] {
+        let (mut e, spiral, op) = started();
+        let mut o = SpiralOptions::between(DVec3::ZERO, DVec3::new(0., 20., 0.));
+        o.rings.iter_mut().for_each(|r| r.radius = 4.);
+        set(&mut e, op, Value::Object(changes_to(&o))).unwrap();
+        let id = with_profile(&mut e);
+        let along = json!({ "curveItem": spiral, "auto": false, "number": 60, "local": false });
+        add(&mut e, id, tool, along);
+        // How wide and how high the middles of the sections reach.
+        let reach = |e: &Editor| {
+            let mesh = final_mesh(e, id);
+            let all: Vec<DVec3> = mesh.vertices.iter().copied().collect();
+            let sections = all.chunks_exact(4).skip(copies);
+            sections.fold((0_f64, 0_f64), |(r, y), c| {
+                let middle = c.iter().sum::<DVec3>() / 4.;
+                (r.max(middle.x.hypot(middle.z)), y.max(middle.y))
+            })
+        };
+        let near = |(r, y): (f64, f64), want: (f64, f64)| {
+            assert!(
+                (r - want.0).abs() < 0.02 && (y - want.1).abs() < 0.02,
+                "{tool}: {r} {y}"
+            );
+        };
+        near(reach(&e), (4., 20.));
+        for (ring, radius) in [(1, 6.), (2, 6.)] {
+            set(
+                &mut e,
+                op,
+                json!({ "ringCurrent": ring, "ringRadius": radius }),
+            )
+            .unwrap();
+        }
+        set(&mut e, op, json!({ "ringY": 30 })).unwrap();
+        near(reach(&e), (6., 30.));
+        let was = final_mesh(&e, id);
+        set(
+            &mut e,
+            op,
+            json!({ "ringCurrent": 1, "windBy": 1, "ringSpacing": 7.5 }),
+        )
+        .unwrap();
+        near(reach(&e), (6., 30.));
+        assert_ne!(final_mesh(&e, id).vertices, was.vertices, "{tool}");
+        e.dispatch(Command::Undo).unwrap();
+        assert_eq!(final_mesh(&e, id).vertices, was.vertices, "{tool}");
+    }
+}

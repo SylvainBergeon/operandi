@@ -403,6 +403,34 @@ fn the_panel_edits_the_current_point_in_world_units() {
     assert_eq!(b.spiral().options, now.options);
 }
 
+/// Wind By (Jason, 2027-01-01): a typed Spacing, in the world's metres.
+#[test]
+fn the_panel_types_an_exact_spacing() {
+    let mut b = Bench::drawn();
+    let item = b.spiral().op.item;
+    b.a.editor.scene.item_mut(item).unwrap().transform.scale = DVec3::splat(2.);
+    let edit = |b: &mut Bench, f: &dyn Fn(&mut operandi_core::spiral::SpiralOptions)| {
+        let mut d = DrawFields::params(&b.a).unwrap();
+        f(d.spiral.as_mut().unwrap());
+        DrawFields::publish(&mut b.a, d).unwrap();
+    };
+    let curve = b.curve();
+    edit(&mut b, &|o| (o.by_spacing, o.current) = (true, 0));
+    for (p, q) in curve.iter().zip(b.curve()) {
+        near(*p, q);
+    }
+    edit(&mut b, &|o| o.rings[0].spacing = 0.1);
+    let (now, length) = (b.spiral().options, b.spiral().shape.lengths()[0]);
+    assert!((now.rings[0].spacing - 0.05).abs() < 1e-12);
+    assert!((now.rings[0].turns - length / 0.05).abs() < 1e-9);
+    // Dragging the end keeps the spacing, and the turns follow.
+    let end = b.screen(b.spiral().point(1));
+    b.drag(end, vec2(0., -60.));
+    let after = b.spiral().options.rings[0];
+    assert_eq!(after.spacing, now.rings[0].spacing);
+    assert!(after.turns > now.rings[0].turns + 1.);
+}
+
 #[test]
 fn the_step_keeps_its_handles_once_the_tool_is_dropped() {
     let mut b = Bench::drawn();

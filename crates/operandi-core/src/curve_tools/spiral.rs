@@ -13,7 +13,7 @@
 //! The differences are relative, so a point that moves later takes the curve
 //! along smoothly instead of making it jump.
 use crate::Result;
-use crate::curve_tools::spiral_shape::SpiralShape;
+use crate::curve_tools::spiral_shape::{SpiralShape, line_lengths};
 use glam::{DMat3, DQuat, DVec3};
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +37,15 @@ pub const MOST_RINGS: usize = 500;
 pub const TWO_RINGS_STAY: &str = "A spiral needs at least two rings";
 /// Why Turns is greyed on the last ring.
 pub const LAST_RING_TURNS: &str = "Turns go from a ring to the next one, and this is the last ring";
+/// Why Easing and Bias are greyed while the spiral winds by Spacing.
+pub const EVEN_COILS: &str = "With Wind By on Spacing the coils are even, so this does nothing";
+/// Why Turns can't be set then.
+pub const SPACING_DECIDES: &str = "With Wind By on Spacing the turns follow from the Spacing";
+/// The smallest Spacing (metres).
+pub const LEAST_SPACING: f64 = 1e-6;
+/// A stretch with fewer turns than this gets the spacing of this many: one
+/// without any has no spacing of its own.
+const LEAST_SPACED_TURNS: f64 = 0.01;
 /// A direction nearer upright than this takes X for its zero angle.
 const UPRIGHT: f64 = 0.9;
 
@@ -107,6 +116,10 @@ pub struct SpiralRing {
     pub turns: f64,
     /// -1 (turns keep away from the ring) to 1 (they gather at it).
     pub bias: f64,
+    /// Length of the center line from one coil to the next, up to the next
+    /// ring, when the spiral winds by spacing; `turns` then follows it.
+    #[serde(default)]
+    pub spacing: f64,
     #[serde(default, skip_serializing_if = "Carry::is_plain")]
     pub carry: Carry,
 }
@@ -120,6 +133,11 @@ pub struct SpiralOptions {
     /// How gradually the spacing and the radius change at the rings: 0 is
     /// sharp, 1 is round.
     pub easing: f64,
+    /// Each ring's `spacing` is what counts and the coils are even: Easing
+    /// and Bias do nothing, and the radius runs straight from ring to ring
+    /// (Jason, 2027-01-01). Change it with [`Self::set_by_spacing`].
+    #[serde(default)]
+    pub by_spacing: bool,
     pub clockwise: bool,
     /// Degrees.
     pub start_angle: f64,
@@ -169,12 +187,14 @@ impl SpiralOptions {
             radius,
             turns: START_TURNS,
             bias: 0.,
+            spacing: from.distance(to) / START_TURNS,
             carry: Carry::default(),
         };
         Self {
             rings: vec![ring(1, from), ring(2, to)],
             current: 1,
             easing: 1.,
+            by_spacing: false,
             clockwise: false,
             start_angle: 0.,
             flat: false,
@@ -188,6 +208,7 @@ impl SpiralOptions {
     pub fn restarted(&self, from: DVec3, to: DVec3) -> Self {
         let mut o = Self {
             easing: self.easing,
+            by_spacing: self.by_spacing,
             clockwise: self.clockwise,
             start_angle: self.start_angle,
             points_per_turn: self.points_per_turn,
@@ -233,6 +254,9 @@ impl SpiralOptions {
             if !(-1. ..=1.).contains(&r.bias) {
                 return Err("Bias must be -100 % to 100 %".into());
             }
+            if self.by_spacing && !(r.spacing.is_finite() && r.spacing > 0.) {
+                return Err("Spacing must be more than 0".into());
+            }
             if !r.carry.is_sound() {
                 return Err("The spiral's saved shape is damaged".into());
             }
@@ -256,8 +280,13 @@ impl SpiralOptions {
             return Err("The spiral's saved shape is damaged".into());
         }
         if self.all_turns() * f64::from(self.points_per_turn) > MOST_POINTS {
+            let less = if self.by_spacing {
+                "a larger Spacing or fewer"
+            } else {
+                "fewer Turns or"
+            };
             return Err(format!(
-                "That makes more than {MOST_POINTS:.0} points: use fewer Turns or Points per Turn"
+                "That makes more than {MOST_POINTS:.0} points: use {less} Points per Turn"
             ));
         }
         Ok(())
@@ -270,8 +299,45 @@ impl SpiralOptions {
 
     /// The curve and the rings' places, worked out.
     pub fn shape(&self) -> Result<SpiralShape> {
-        self.validate()?;
-        Ok(SpiralShape::new(self))
+        let mut o = self.clone();
+        o.settle();
+        o.validate()?;
+        Ok(SpiralShape::new(&o))
+    }
+
+    /// When the spiral winds by spacing, the turns that gives. To be called
+    /// after any change to the rings.
+    pub fn settle(&mut self) {
+        if !self.by_spacing || self.rings.len() < FEWEST_RINGS {
+            return;
+        }
+        let lengths = line_lengths(self);
+        for (ring, length) in self.rings.iter_mut().zip(lengths) {
+            if ring.spacing > 0. {
+                ring.turns = length / ring.spacing;
+            }
+        }
+    }
+
+    /// Winds by spacing or by turns. Each stretch gets the spacing its turns
+    /// have on average, or keeps the turns its spacing gave.
+    pub fn set_by_spacing(&mut self, on: bool) {
+        self.settle();
+        if on && !self.by_spacing {
+            let lengths = line_lengths(self);
+            let whole: f64 = lengths.iter().sum();
+            let usual = whole / self.all_turns().max(LEAST_SPACED_TURNS);
+            let mut before = usual.max(LEAST_SPACING);
+            for (i, ring) in self.rings.iter_mut().enumerate() {
+                // The last ring, and points on one spot, go by the one before.
+                if let Some(&length) = lengths.get(i).filter(|l| **l > LEAST_SPACING) {
+                    before = length / ring.turns.max(LEAST_SPACED_TURNS);
+                }
+                ring.spacing = before;
+            }
+        }
+        self.by_spacing = on;
+        self.settle();
     }
 
     fn next_id(&self) -> u32 {
@@ -310,6 +376,9 @@ impl SpiralOptions {
                 START_TURNS
             };
             o.rings[after].turns = on;
+            let spacing = o.rings[after - 1].spacing;
+            o.rings[after].spacing = spacing;
+            o.rings[after + 1].spacing = spacing;
         } else {
             let (to, from) = (lengths[after], lengths[after + 1]);
             let share = if to + from > 0. {
@@ -324,6 +393,7 @@ impl SpiralOptions {
             o.rings[after + 1].radius = before.radius + (next - before.radius) * share;
             o.rings[after + 2].carry.renew(BEFORE);
         }
+        o.settle();
         o.validate()?;
         *self = o;
         Ok(())
@@ -345,14 +415,26 @@ impl SpiralOptions {
                 id: self.next_id(),
                 at: cut.at,
                 radius: cut.radius,
-                turns: self.rings[after].turns - cut.turns,
+                turns: shape.turns(after) - cut.turns,
                 bias: 0.,
+                spacing: self.rings[after].spacing,
                 carry: Carry::default(),
             },
         );
         o.rings[after].turns = cut.turns;
         o.current = after + 1;
         cut.carry_into(&mut o);
+        if o.by_spacing {
+            // Only the line needs help: even coils are even in two parts
+            // too. What the rings had for winding by turns waits there.
+            for ring in &mut o.rings {
+                let was = self.rings.iter().find(|r| r.id == ring.id);
+                let was = was.map_or_else(Carry::default, |r| r.carry);
+                (ring.carry.pace, ring.carry.widen) = (was.pace, was.widen);
+                ring.carry.weight = was.weight;
+            }
+            o.settle();
+        }
         o.validate()?;
         *self = o;
         Ok(())
@@ -397,6 +479,7 @@ impl SpiralOptions {
         if self.current > index || self.current > self.last() {
             self.current = self.current.saturating_sub(1);
         }
+        self.settle();
         Ok(())
     }
 

@@ -752,6 +752,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `Spike` | Starts Spike. Starts a tool. | `Spike` |
 | `Spike Reset` | Resets Spike. Undoable. | `Spike Reset` |
 | `Spike Strength value:factor` | Sets the live Spike's strength. Undoable. | `spike strength 1` |
+| `Spiral` | Starts the Spiral draw tool: a coil round a smooth line between the points you click, kept as a Spiral step in the Mesh Stack. Starts a tool. Also: `Helix`, `Spring`. | `Spiral` |
 | `Swirl` | Starts the Swirl deform preset. Starts a tool. | `Swirl` |
 | `Symmetrize` | Starts Symmetrize: deletes one side of the mesh and mirrors the other side over it. Starts a tool. | `Symmetrize` |
 | `Symmetry axis:off\|x\|y\|z` | Sets symmetry. Needs the window. | `symmetry off` |
