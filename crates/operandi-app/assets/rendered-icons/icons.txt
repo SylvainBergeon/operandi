@@ -317,6 +317,7 @@ item-list-bake-textures ListBakeTextures
 item-list-camera ListCamera
 item-list-curve-generator ListCurveGenerator
 item-list-cylinder-light ListCylinderLight
+item-list-delete ListDelete
 item-list-directional-light ListDirectionalLight
 item-list-dome-light ListDomeLight
 item-list-dynamics-constraint ListDynamicsConstraint
