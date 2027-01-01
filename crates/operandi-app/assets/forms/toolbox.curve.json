@@ -26,7 +26,7 @@
     {
       "command": "Spiral",
       "label": "Spiral",
-      "icon": "curve"
+      "icon": "curve-spiral"
     },
     {
       "command": "Sketch",

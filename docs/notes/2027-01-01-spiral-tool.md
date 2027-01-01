@@ -19,6 +19,8 @@
   step's. Points land and move through the Curve tool's own code
   (`place_draw_point`, `dragged_beside`). Handles: `viewport/spiral_view.rs`.
 - Tests: `spiral_tests.rs`, `tests/spiral_step.rs`, `spiral_tool_tests.rs`.
-- Not done: its own icon (it borrows Curve's until one is rendered), closed
-  spirals, bend handles on the line (`docs/questions/spiral.md`).
+- Icon: `curve-spiral` from the icon studio, blue in the toolbox and violet in
+  the Mesh Stack.
+- Not done: closed spirals, bend handles on the line
+  (`docs/questions/spiral.md`).
   Not hand-checked.

@@ -179,6 +179,7 @@ curve-scatter-clone ScatterClonePath
 curve-sketch-extrude SketchExtrude
 curve-slice CurveSlice
 curve-speed CurveSpeed
+curve-spiral CurveSpiral
 curve-transform CurveTransform
 curve-winding CurveWinding
 cut Cut

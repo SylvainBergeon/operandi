@@ -259,7 +259,7 @@
                 {
                   "command": "Spiral",
                   "label": "Spiral",
-                  "icon": "curve",
+                  "icon": "curve-spiral",
                   "tooltip": "Spiral · click where the coil starts and ends{andBinding}"
                 },
                 {

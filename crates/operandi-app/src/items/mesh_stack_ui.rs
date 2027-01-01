@@ -1197,8 +1197,7 @@ pub(crate) fn op_icon(id: &str) -> Option<crate::icons::Icon> {
         | "curve.diamond.item"
         | "curve.nsided.item"
         | "curve.star.item" => "bezier-curve",
-        // Placeholder icon: the spiral (borrowed until its studio icon).
-        "curve.spiral.item" => "curve",
+        "curve.spiral.item" => "curve-spiral",
         "curve.extrude.item" => "sketch-extrude",
         "curve.sweep" | "laceGeom" => "curve-extrude",
         "cable.grow" => "cable-grow",
