@@ -154,6 +154,59 @@ fn two_clicks_make_a_spiral_in_one_undo_step() {
     assert_eq!(b.spiral().options.rings.len(), 3);
 }
 
+/// Jason's first finding in the test app (2027-01-01): every click stayed
+/// an undo step of its own after the tool was dropped.
+#[test]
+fn a_dropped_spiral_is_one_undo_step() {
+    let mut b = Bench::drawn();
+    b.click(b.spot(100., -250.));
+    b.click(b.spot(200., -100.));
+    assert_eq!(b.undo_steps(), 3);
+    let curve = b.curve();
+    b.a.drop_draw();
+    assert_eq!(b.undo_steps(), 1);
+    assert_eq!(b.curve(), curve);
+    b.a.run(Command::Undo);
+    let bare = |b: &Bench| {
+        let stack = &b.a.editor.scene.active().unwrap().mesh_stack;
+        stack.as_ref().is_none_or(|s| s.ops.is_empty())
+    };
+    assert!(bare(&b));
+    b.a.run(Command::Redo);
+    assert_eq!(b.curve(), curve);
+    // Taken up again, the edits of that go make one step too.
+    b.a.activate_draw(DrawKind::Spiral);
+    b.click(b.spot(300., -50.));
+    b.click(b.spot(300., 50.));
+    b.a.drop_draw();
+    assert_eq!(b.undo_steps(), 2);
+    b.a.run(Command::Undo);
+    assert_eq!(b.curve(), curve);
+}
+
+#[test]
+fn each_spiral_and_anything_in_between_keeps_its_own_undo_step() {
+    let mut b = Bench::drawn();
+    b.click(b.spot(100., -250.));
+    // Shift-click: another spiral, in two more clicks.
+    b.time += 2.;
+    let p = b.spot(300., 200.);
+    b.press(p, p, PointerButton::Primary, Modifiers::SHIFT);
+    b.click(b.spot(300., 150.));
+    b.click(b.spot(300., -50.));
+    b.a.run(Command::NewMesh);
+    b.a.drop_draw();
+    let labels: Vec<_> =
+        b.a.editor
+            .history
+            .undo
+            .iter()
+            .map(|s| s.label.as_str())
+            .collect();
+    assert_eq!(labels.len(), 3, "{labels:?}");
+    assert_eq!(&labels[..2], ["Spiral", "Spiral"]);
+}
+
 #[test]
 fn without_a_mesh_it_makes_one() {
     let mut b = Bench::with(DrawKind::Spiral);

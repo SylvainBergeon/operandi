@@ -19,6 +19,9 @@
   step's. Points land and move through the Curve tool's own code
   (`place_draw_point`, `dragged_beside`). Handles: `viewport/spiral_view.rs`.
 - Tests: `spiral_tests.rs`, `tests/spiral_step.rs`, `spiral_tool_tests.rs`.
+- Undo: each click or drag is a step while the tool is on; dropping it joins
+  them into one per spiral (`command_exec::join_gestures`), which Jason asked
+  for after trying it. Curve, Bezier and B-Spline still leave one per click.
 - Icon: `curve-spiral` from the icon studio, blue in the toolbox and violet in
   the Mesh Stack.
 - Not done: closed spirals, bend handles on the line

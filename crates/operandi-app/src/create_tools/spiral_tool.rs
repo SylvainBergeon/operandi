@@ -34,6 +34,9 @@ pub(crate) struct SpiralDraw {
     pub op: Option<OpRef>,
     /// The settings of the whole spiral that the next one starts with.
     pub next: SpiralOptions,
+    /// The undo steps made on this spiral, by their gesture: one each while
+    /// the tool is on, and one together after it.
+    pub gestures: Vec<u64>,
 }
 
 /// The spiral whose handles show: the tool's, or the step's picked in the
@@ -133,7 +136,25 @@ impl Operandi {
         let previous = self.editor.history.undo_fold.replace(gesture);
         let done = self.run_ok(command);
         self.editor.history.undo_fold = previous;
+        if done
+            && let Some(t) = self.draw.as_mut()
+            && !t.spiral.gestures.contains(&gesture)
+        {
+            t.spiral.gestures.push(gesture);
+        }
         done
+    }
+
+    /// The spiral is finished: all that was done to it since the tool took
+    /// it up is one undo step from here on (Jason, 2027-01-01).
+    pub(crate) fn finish_spiral_undo(&mut self) {
+        let Some(tool) = self.draw.as_mut() else {
+            return;
+        };
+        let gestures = std::mem::take(&mut tool.spiral.gestures);
+        if !gestures.is_empty() {
+            operandi_core::command_exec::join_gestures(&mut self.editor, &gestures, "Spiral");
+        }
     }
 
     /// The Spiral tool is on with one point placed and no step yet.
@@ -194,6 +215,7 @@ impl Operandi {
     /// settings this one has.
     fn start_another_spiral(&mut self) {
         let now = self.shown_spiral().map(|s| s.options);
+        self.finish_spiral_undo();
         if let Some(t) = self.draw.as_mut() {
             if let Some(now) = now {
                 t.spiral.next = now;

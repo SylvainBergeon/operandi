@@ -515,6 +515,7 @@ impl Operandi {
 
     /// End the Draw tool; a curve with too few points goes (DRW-Q08).
     pub(crate) fn drop_draw(&mut self) {
+        self.finish_spiral_undo();
         let Some(tool) = self.draw.take() else {
             return;
         };
@@ -558,6 +559,7 @@ impl Operandi {
     pub(crate) fn keep_draw_valid(&mut self) {
         if self.draw.is_some() && (self.editor.session.has_active_task() || self.utility.is_some())
         {
+            self.finish_spiral_undo();
             self.draw = None;
             return;
         }

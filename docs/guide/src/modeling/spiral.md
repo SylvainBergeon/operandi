@@ -25,6 +25,9 @@ step in the [Mesh Stack](../panels/mesh-stack-tool-steps.md).
    - **Shift**-click in empty space to start another spiral.
 4. Press **Q**, or click **Drop**, to close the tool.
 
+While the tool is on, **Undo** takes back one click or drag at a time. Once
+you close it, the whole spiral is one undo.
+
 To add a point without changing the curve, set **Mode** to **Insert** and
 click on the line through the middle of the coil. The turns are shared
 between the two sides.
