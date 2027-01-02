@@ -11,6 +11,10 @@ pub(crate) struct WeldPlan {
     pub uv_owner: BTreeMap<u32, u32>,
     pub metric_uv: BTreeSet<u32>,
 }
+/// A cap with less area than this share of its region's reach squared has
+/// closed up.
+const CLOSED: f64 = 1e-9;
+
 fn intersection(a: DVec3, da: DVec3, b: DVec3, db: DVec3, n: DVec3) -> Option<(f64, f64)> {
     let det = da.cross(db).dot(n);
     if det.abs() <= 1e-12 * da.length() * db.length() {
@@ -278,12 +282,20 @@ pub(crate) fn plan(
     }
     let mut root: BTreeMap<_, _> = region.vertices.iter().map(|&v| (v, v)).collect();
     let mut uv_owner = root.clone();
+    // An outline that closed up onto a line everywhere at once (an L with
+    // arms of one width) has no cap left: its points that arrived at one
+    // place are one point, neighbours or not.
+    let at = |v: u32| base(v) + inset[&v] - origin;
+    let area: f64 = (region.boundary.iter())
+        .map(|e| at(e.a).cross(at(e.b)).dot(n) / 2.)
+        .sum();
+    let closed = area.abs() <= span * span * CLOSED;
     let mut ordered = vs;
     ordered.sort_by_key(|v| rank[v]);
     for (index, &a) in ordered.iter().enumerate() {
         let r = root[&a];
         for &b in &ordered[index + 1..] {
-            if contacts.contains(&edge_key(a, b))
+            if (closed || contacts.contains(&edge_key(a, b)))
                 && (base(a) + inset[&a]).distance(base(b) + inset[&b]) <= span * 1e-7
             {
                 let old = root[&b];
