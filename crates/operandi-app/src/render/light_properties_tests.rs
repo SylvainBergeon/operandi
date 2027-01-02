@@ -428,6 +428,7 @@ fn tier3_light_rows() {
                 "Opacity",
                 "Affect Caustics",
                 "Affect Subsurface",
+                "Shadow Color",
                 "Add Image Layer...",
             ],
             vec![],
