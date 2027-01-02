@@ -1326,16 +1326,19 @@ Added 2026-11-14, the maintainer's OK.
   In the window, a lesson has a smaller window of its own at the 3D view's top
   left, clear of the scene.
   **Show Me Where** rings the step's button, with its key, until the next press or
-  key. A step in the 3D view rings its exact polygon, edge, point, item or handle. **Show Me** rings it too, does the step, leaves the result up until the next
-  press, key or **My Turn**, and undoes it (**Next Step** and **Show the Rest** keep
-  it going). **Skip Step** does it and goes on, and **Previous Step** or a click on
-  any step in the list goes there, with the practice scene as it was when that step
-  began. At the end a tick with one short burst, the next lesson not done yet as
-  **Next Lesson**, and **Back to My Scene** in place of Stop Lesson; lessons done
-  have a tick in the list. A step says what is off when it knows. A lesson handed over through
-  the MCP Bridge says that AI wrote it and never joins the list. Esc
-  drops the tool, as anywhere, and doesn't end a lesson, also in the window. A
-  lesson that no longer fits the version leaves the list.
+  key. A step in the 3D view rings its exact polygon, edge, point, item or handle.
+  **Show Me** rings it too, does the step (a drag, a click with a key held or the
+  way through the menus is played once by a drawn pointer), leaves the result up
+  until the next press, key or **My Turn**, and undoes it (**Next Step** and
+  **Show the Rest** keep it going). **Skip Step** does it and goes on, and
+  **Previous Step** or a click on any step in the list goes there, with the
+  practice scene as it was when that step began. At the end a tick with one short
+  burst, the next lesson not done yet as **Next Lesson**, and **Back to My Scene**
+  in place of Stop Lesson; lessons done have a tick in the list. A step says what
+  is off when it knows. A lesson handed over through the MCP Bridge says that AI
+  wrote it and never joins the list. Esc drops the tool, as anywhere, and doesn't
+  end a lesson, also in the window. A lesson that no longer fits the version
+  leaves the list.
 - **UIC-182** **Changes in a popover apply live**, as you make them. No OK,
   Cancel or Apply. Each change is one undo step (a whole drag counts as one).
   Closing it, any way, keeps the changes. Esc during a drag cancels only that

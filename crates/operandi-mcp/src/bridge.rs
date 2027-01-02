@@ -216,6 +216,11 @@ fn lesson_schema() -> Value {
             "short": {"type": "string", "description": "The short version of this step and the ones before it back to the last short; the last step needs one."},
             "at": {"type": "string", "description": "What to point at: a command, or 3D View."},
             "mark": mark_schema(),
+            "mouse": {"type": "object", "description": "What the hand does in the 3D view, which Show Me plays with a drawn pointer. Only for a drag, or a click with a key held; it starts at mark, else in the middle of the view. Give show about ten small steps, spread over the drag.", "properties": {
+                "drag": {"type": "string", "description": "up, down, left, right, or two of them: \"up right\"."},
+                "hold": {"type": "array", "items": {"enum": ["Shift", "Ctrl", "Alt"]}},
+                "button": {"enum": ["left", "right", "middle"]}
+            }, "additionalProperties": false},
             "show": {"type": "array", "items": {"type": "string"}, "description": "Command lines that carry the step out."},
             "done": done,
             "hints": {"type": "array", "description": "What to say when something is off; the first whose if holds shows.", "items": {"type": "object", "properties": {"if": done, "say": {"type": "string"}}, "required": ["if", "say"], "additionalProperties": false}}
