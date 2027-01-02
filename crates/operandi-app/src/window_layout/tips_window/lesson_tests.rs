@@ -371,6 +371,42 @@ fn show_me_where_points_at_the_step() {
     }
 }
 
+/// The Bevel lesson's second step rings the top polygon, not the whole view.
+#[test]
+fn a_step_marks_its_exact_spot() {
+    let mut t = Test::new(false);
+    t.start("Bevel");
+    t.click("Skip Step");
+    t.click("Show Me Where");
+    for _ in 0..4 {
+        t.frame(vec![]);
+    }
+    let found = t.a.found_where().unwrap();
+    assert_eq!(found["marked"], true, "{found}");
+    // Show Me rings it as well.
+    t.click("Show Me");
+    t.frame(vec![]);
+    assert_eq!(t.a.found_where().unwrap()["marked"], true);
+}
+
+#[test]
+fn a_mark_that_is_not_there_names_the_step() {
+    let mark = |json: &str| Some(serde_json::from_str(json).unwrap());
+    let mut lesson = Lesson::clone(&Lesson::all()[0]);
+    lesson.steps[1].mark = mark(r#"{"polygon": 77}"#);
+    let why = box_app().try_this_lesson(&lesson).unwrap_err();
+    assert!(
+        why.contains("step 2 can't mark") && why.contains("77"),
+        "{why}"
+    );
+    lesson.steps[1].mark = None;
+    lesson.steps[3].mark = mark(r#"{"handle": "Inset"}"#);
+    assert_eq!(box_app().try_this_lesson(&lesson), Ok(()));
+    lesson.steps[0].mark = mark(r#"{"point": 0}"#);
+    let why = box_app().try_this_lesson(&lesson).unwrap_err();
+    assert!(why.contains("its at must be 3D View"), "{why}");
+}
+
 #[test]
 fn a_press_ends_show_me() {
     let mut t = Test::new(false);

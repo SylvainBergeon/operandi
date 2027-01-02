@@ -17,6 +17,7 @@
       "why": "With nothing selected, Bevel would take every polygon.",
       "short": "Press {key:Polygons} and click the top of the cube.",
       "at": "3D View",
+      "mark": { "polygon": 5 },
       "show": ["operandi.select.elements layer:1 type:polygon mode:set numbers:5"],
       "done": { "mode": "Polygons", "selected": 1, "facing": "up" },
       "hints": [
