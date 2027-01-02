@@ -15,6 +15,7 @@ impl Playing {
         self.own = vec![None; self.lesson().steps.len() + 1];
         self.begun = false;
         self.done = 0;
+        self.detail = self.lesson().level.detail();
         self.note = "";
         self.hint = None;
         self.ended.set(None);

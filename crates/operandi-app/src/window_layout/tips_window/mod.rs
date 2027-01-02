@@ -49,7 +49,6 @@ use crate::update_install::Installer;
 use crate::window_layout::option_popovers::OptionPopover;
 use crate::window_layout::panel_registry::PanelKind;
 use crate::*;
-pub(crate) use lesson::Detail;
 use lesson_play::Lessons;
 use std::collections::BTreeMap;
 use tip::{Tip, TryIt};
