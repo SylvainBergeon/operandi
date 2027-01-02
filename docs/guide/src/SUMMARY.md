@@ -87,6 +87,7 @@
         - [Curve](modeling/curve.md)
         - [Bezier](modeling/bezier.md)
         - [B-Spline](modeling/b-spline.md)
+        - [Spiral](modeling/spiral.md)
         - [Sketch](modeling/sketch.md)
         - [Patch](modeling/patch.md)
         - [Cut, Copy and Paste](modeling/cut-copy-paste.md)

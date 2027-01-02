@@ -1677,6 +1677,8 @@ mod spike_numeric;
 #[cfg(operandi_specs)]
 #[path = "spikey_clean_spec.rs"]
 mod spikey_clean_spec;
+#[path = "spiral_step.rs"]
+mod spiral_step;
 #[path = "splat_deformers.rs"]
 mod splat_deformers;
 #[path = "splat_items.rs"]
