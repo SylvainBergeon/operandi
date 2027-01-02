@@ -20,4 +20,4 @@
 - Still the board's own, for the later steps: one box selected at a time,
   a drag on empty space pans, Select greyed.
 - Tests: `node_board_canvas_tests.rs`, `material_board_tests.rs`.
-- Not hand-checked.
+- Tried in the app by Sylvain (Mac).
