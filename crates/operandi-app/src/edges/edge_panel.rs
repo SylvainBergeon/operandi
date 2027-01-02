@@ -473,7 +473,7 @@ impl Operandi {
                 "depth" => p.chamfer.depth = operandi_core::command_names::script_percent(value)?,
                 "parallel" if !bevel => o.parallel = flag()?,
                 "evenwidth" if bevel => o.even_width = flag()?,
-                "boundextend" | "boundaryextend" if !bevel => o.boundary_extend = flag()?,
+                "boundextend" | "boundaryextend" => o.boundary_extend = flag()?,
                 // Loop Slide was removed (Jason, 2026-12-03): old scripts
                 // that set it still run, and the bevel keeps its width.
                 "loopslide" if bevel => _ = flag()?,
