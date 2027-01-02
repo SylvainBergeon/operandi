@@ -437,6 +437,74 @@ fn show_me_plays_the_drag_once() {
     assert_eq!(last, Some(polygons(&t)), "it played once ({n})");
 }
 
+/// The Bevel lesson at its second step, with the camera as `view` leaves it.
+fn at_the_top(view: impl Fn(&mut crate::Camera)) -> Test {
+    let mut t = Test::new(false);
+    t.a.camera = Default::default();
+    t.start("Bevel");
+    t.click("Skip Step");
+    view(&mut t.a.camera);
+    t.frame(vec![]);
+    t
+}
+
+/// Shows where the step is and gives the way time to end.
+fn look(t: &mut Test) {
+    t.click("Show Me Where");
+    for _ in 0..60 {
+        t.frame(vec![]);
+    }
+}
+
+#[test]
+fn the_camera_comes_to_a_spot_out_of_sight_and_goes_back_after_the_step() {
+    for (what, view) in [
+        ("from below", (|c| c.pitch = -0.6) as fn(&mut crate::Camera)),
+        ("from right below", |c| c.pitch = -1.55),
+        ("outside", |c| c.target.x += 30.),
+        ("tiny", |c| c.distance *= 60.),
+    ] {
+        let mut t = at_the_top(view);
+        let home = t.a.camera.pose();
+        look(&mut t);
+        assert!(t.a.camera.pose() != home, "{what}");
+        let found = t.a.found_where().unwrap();
+        assert_eq!(found["marked"], true, "{what}");
+        let r = t.a.viewport_rect;
+        let mark = crate::window_layout::lesson_mark::Mark::Polygon(5);
+        let spot = t.a.mark_spot(&mark, r).unwrap().bounds();
+        assert!(
+            r.contains_rect(spot) && spot.width() > 40.,
+            "{what}: {spot}"
+        );
+        let (_, face, _) = t.a.pick_face(spot.center(), r).unwrap();
+        assert_eq!(face, 5, "{what}: the top is in sight");
+        t.click("Skip Step");
+        for _ in 0..60 {
+            t.frame(vec![]);
+        }
+        assert_eq!(t.a.camera.pose(), home, "{what}: and back");
+    }
+}
+
+#[test]
+fn the_camera_stays_when_the_spot_shows_or_the_person_moves_it() {
+    let mut t = at_the_top(|_| {});
+    let home = t.a.camera.pose();
+    look(&mut t);
+    assert_eq!(t.a.camera.pose(), home, "it shows already");
+
+    let mut t = at_the_top(|c| c.pitch = -0.6);
+    look(&mut t);
+    t.a.camera.yaw += 0.2;
+    let theirs = t.a.camera.pose();
+    t.click("Skip Step");
+    for _ in 0..60 {
+        t.frame(vec![]);
+    }
+    assert_eq!(t.a.camera.pose(), theirs);
+}
+
 /// A command with no button: the pointer goes along its menu path before the
 /// step runs.
 #[test]

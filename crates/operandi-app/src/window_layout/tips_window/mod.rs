@@ -27,6 +27,7 @@
 //! each) and `ui.rs` draws the window. What was seen is in `tips.json`
 //! (`report_bug_dialog::Tips`).
 mod lesson;
+mod lesson_camera;
 mod lesson_end;
 mod lesson_mouse;
 mod lesson_outside;
