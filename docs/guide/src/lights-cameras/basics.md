@@ -81,12 +81,13 @@ point or spot light. For a directional light, raise **Spread Angle**.
 
 ## Tint the shadows
 
-In the light's **Properties**, under **Light Material**, set **Shadow Color**.
-Black gives a plain shadow. Each light has its own, and you can key it like
-**Affect Diffuse**.
+Some renderer kits can tint a light's shadows. Pick one as the **Renderer** on
+the **Render** item, and the light's **Properties** get a **Shadow Color** under
+**Light Material**. Black gives a plain shadow. Each light has its own, and you
+can key it like **Affect Diffuse**.
 
-A renderer kit has to read **Shadow Color** for it to show. Cycles and the 3D
-view draw every shadow black.
+With Cycles, or a kit that doesn't use it, the row isn't there. The light keeps
+its color for when you switch back. The 3D view draws every shadow black.
 
 ## Aim a light
 
