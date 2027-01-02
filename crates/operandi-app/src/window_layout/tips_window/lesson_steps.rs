@@ -25,8 +25,9 @@ impl Playing {
     pub(super) fn reached(&mut self, done: usize) {
         if done > self.done {
             self.own[self.done + 1..].fill(None);
-            self.begun = true;
         }
+        // A drag may do a step and undo it again: that one didn't just begin.
+        self.begun = done > self.done;
         self.done = done;
     }
 }

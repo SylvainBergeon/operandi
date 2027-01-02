@@ -116,12 +116,15 @@ impl Test {
 
     /// Clicks the row of `step`, in the list at Detailed.
     fn click_step(&mut self, step: usize) {
-        let row = RECTS.with(|r| {
+        self.click_at(self.row(step).center());
+    }
+
+    fn row(&self, step: usize) -> Rect {
+        RECTS.with(|r| {
             let rects = r.borrow();
             let mut rows = rects.iter().filter(|(n, _)| *n == STEP_ROW);
             rows.nth(step).expect("that step has a row").1
-        });
-        self.click_at(row.center());
+        })
     }
 
     fn on(&self) -> &super::lesson_play::Playing {
@@ -757,4 +760,84 @@ fn the_buttons_stay_in_view() {
         t.click("Skip Step");
         assert_eq!(t.done(), step + 1);
     }
+}
+
+/// The Bevel lesson without its last step, so it ends on the drag.
+fn ends_on_a_drag() -> Test {
+    let mut t = Test::new(false);
+    let bevel = Lesson::all().iter().find(|l| l.about == "Bevel").unwrap();
+    let mut lesson = Lesson::clone(bevel);
+    lesson.steps.pop();
+    let started = t.a.start_this(std::sync::Arc::new(lesson));
+    assert!(started.is_ok(), "{}", t.a.status);
+    t.frame(vec![]);
+    t.frame(vec![]);
+    t
+}
+
+/// The button goes down on the lit step, where it does nothing of its own, and
+/// the tool's values stand in for the drag.
+fn hold(t: &mut Test, down: bool) {
+    let lit = t.done();
+    let at = t.row(lit).center();
+    t.frame(vec![
+        Event::PointerMoved(at),
+        pointer(at, down, Modifiers::NONE),
+    ]);
+}
+
+fn bevel_to(t: &mut Test, shift: f32, inset: f32) {
+    t.a.execute(&format!("tool.attr poly.bevel shift {shift}"));
+    t.a.execute(&format!("tool.attr poly.bevel inset {inset}"));
+    t.frame(vec![]);
+}
+
+/// Issue 3227.
+#[test]
+fn a_drag_past_the_goal_does_not_finish_the_lesson() {
+    let mut t = ends_on_a_drag();
+    for _ in 0..3 {
+        t.click("Skip Step");
+    }
+    hold(&mut t, true);
+    bevel_to(&mut t, 0.3, 0.1);
+    assert!(!t.on().finished(), "the button is still down");
+    bevel_to(&mut t, -0.3, 0.1);
+    hold(&mut t, false);
+    assert_eq!(t.done(), 3, "it went past");
+    assert!(t.on().hint.as_ref().is_some_and(|h| h.contains("sinks")));
+    hold(&mut t, true);
+    bevel_to(&mut t, 0.3, 0.1);
+    assert!(!t.on().finished());
+    hold(&mut t, false);
+    assert!(t.on().finished(), "let go on the goal");
+}
+
+/// A drag that did a step and then undid it again leaves the scene that
+/// step began with alone.
+#[test]
+fn a_drag_past_a_step_keeps_where_it_began() {
+    let mut t = Test::new(false);
+    t.start("Bevel");
+    for _ in 0..3 {
+        t.click("Skip Step");
+    }
+    let kept = |t: &Test| {
+        let own = t.on().own[3].as_ref().unwrap();
+        own.scene.active().unwrap().mesh.faces.len()
+    };
+    assert_eq!((kept(&t), t.polygons()), (6, 6));
+    hold(&mut t, true);
+    bevel_to(&mut t, 0.3, 0.1);
+    assert_eq!(t.done(), 4, "a tick says it is far enough");
+    bevel_to(&mut t, -0.3, 0.1);
+    assert_eq!(t.done(), 3);
+    hold(&mut t, false);
+    t.frame(vec![]);
+    assert_eq!(
+        (kept(&t), t.polygons()),
+        (6, 10),
+        "the page has: {}",
+        t.done()
+    );
 }
