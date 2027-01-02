@@ -100,7 +100,7 @@ use create_tools::{
 use create_tools::{
     cone_panel, contour_ui, curve_hands_on, curve_tab, draw_tools, ellipsoid_panel, guides_ui,
     patch_curves, pen_interactive_ui, primitive_input, primitive_panel, shape_panel,
-    solid_sketch_ui,
+    solid_sketch_ui, spiral_drag, spiral_step_panel, spiral_tool,
 };
 mod items;
 #[allow(unused_imports)]
