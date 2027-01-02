@@ -433,9 +433,10 @@ fn instanced_big_mesh_frames() {
 }
 
 /// Editing a mesh many Mesh Instances show (#3167: they follow the drag):
-/// Move-dragging one point of the source, letting go, then orbiting with
-/// the tool still open. Times the frame's own work, apart from the wait for
-/// the card, and prints what was sent to the card per drag frame.
+/// Move-dragging one point of the source, orbiting with the tool still open,
+/// letting go, orbiting again. Times the frame's own work and the whole frame
+/// with the card's drawing, and prints what was sent to the card per drag
+/// frame.
 /// `cargo test --release -p operandi-app edited_instances_frames -- --ignored --nocapture`
 /// `OPERANDI_HEAVY_COPIES` sets how many instances (1,250, as the huge-scene
 /// test's instanced scene has), `OPERANDI_HEAVY_SIDE` the mesh (45 x 45).
@@ -478,11 +479,17 @@ fn edited_instances_frames() {
         let _ = b
             .device
             .poll(egui_wgpu::wgpu::PollType::wait_indefinitely());
-        work
+        (work, crate::perf_drags_tests::ms(t))
+    };
+    // The frame's own work, then the whole frame with the card's drawing.
+    let both = |label: &str, frames: Vec<(f64, f64)>| {
+        let (mut own, mut whole): (Vec<f64>, Vec<f64>) = frames.into_iter().unzip();
+        report(&format!("{label}_work"), &mut own);
+        report(&format!("{label}_whole"), &mut whole);
     };
     let before = a.rebuild_totals();
     const FRAMES: u32 = 30;
-    let mut times: Vec<f64> = (1..=FRAMES)
+    let times = (1..=FRAMES)
         .map(|k| {
             let mut p = a.editor.session.live.as_ref().unwrap().params.clone();
             p.delta = DVec3::Y * 0.01 * f64::from(k);
@@ -491,19 +498,19 @@ fn edited_instances_frames() {
         })
         .collect();
     let after = a.rebuild_totals();
-    report("edited_instances/drag_work", &mut times);
+    both("edited_instances/drag", times);
     println!(
         "PERF edited_instances/drag copies={copies} bytes_per_frame={} before={before:?} after={after:?}",
         (after.uploaded - before.uploaded) / u64::from(FRAMES)
     );
     let orbit = |a: &mut Operandi, label: &str| {
-        let mut times: Vec<f64> = (0..30)
+        let times = (0..30)
             .map(|_| {
                 a.camera.yaw += std::f64::consts::TAU / 120.;
                 work(a)
             })
             .collect();
-        report(label, &mut times);
+        both(label, times);
     };
     orbit(&mut a, "edited_instances/orbit_tool_open");
     let t = std::time::Instant::now();
