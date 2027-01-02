@@ -3161,6 +3161,12 @@ fn strip_ends(facts: &Strips, build: &mut Build) -> Result<()> {
                         Some(tp + e * (s - tp).dot(e))
                     })
                     .flatten();
+                // Measured where both side points lie inside their polygon's
+                // corner (EBK-20), not slid along an unselected edge.
+                let slid = |q: u32| {
+                    arch_ends.contains(&q) || matches!(defs.get(&q), Some(Def::Edge { .. }))
+                };
+                let both_in_corners = !slid(q1) && !slid(q2);
                 let shape = RowShape {
                     rows,
                     depth,
@@ -3181,7 +3187,7 @@ fn strip_ends(facts: &Strips, build: &mut Build) -> Result<()> {
                     // on and have no mitre to find it (#1672).
                     // A picked profile wasn't measured there (EBK-Q06).
                     corner_slide: (!chamfer
-                        && (square || shaped.is_none())
+                        && (square || (shaped.is_none() && both_in_corners))
                         && facts.strips_at(v) >= CORNER_STRIPS)
                         .then(|| facts.width * facts.weight(v) * facts.mean_factor(v)),
                 };
