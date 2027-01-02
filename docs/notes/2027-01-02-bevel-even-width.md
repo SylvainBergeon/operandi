@@ -18,3 +18,6 @@
   steps start with it on. By script: `tool.attr edge.bevel evenWidth`.
   Tests: `tests/edge_bevel_even_width.rs`,
   `edge_bevel_even_width_script_attribute`. Not hand-checked.
+- `tool_run` takes `chamfer: {even_width}` for `edge.bevel`. The oracle replay
+  turns it off for the measured Edge Bevel cases: they were recorded without it,
+  and at corners of 60 and 120 degrees the two differ (EBC-O-E3-03-sides3, -sides6).
