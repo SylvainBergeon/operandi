@@ -3383,16 +3383,34 @@ fn emitter_shader(light: &LightSettings) -> Option<RenderShader> {
         image: -1,
         xform: [0.0; 12],
     };
-    let ops = vec![
+    let mut ops = vec![
         constant([0.0; 3]),
         constant(light.color),
         constant([strength; 3]),
         constant([1.0; 3]),
     ];
+    let mut emission = 1;
+    if light.kind == LightKind::Cylinder {
+        // Only the tube's outside glows. Its near wall casts no shadow, so a
+        // glowing inside of the far wall would light the scene a second time.
+        ops.push(ShaderOp {
+            op: ShaderOp::GEOMETRY,
+            mode: operandi_core::shader_eval::GeometryInput::BackFacing.code(),
+            ..BLANK_OP
+        });
+        ops.push(ShaderOp {
+            op: ShaderOp::MIX,
+            a: 1,
+            b: 0,
+            fac: 4,
+            ..BLANK_OP
+        });
+        emission = 5;
+    }
     let mut inputs = [-1; Input::COUNT];
     inputs[Input::BaseColor as usize] = 0;
     inputs[Input::SpecularIorLevel as usize] = 0;
-    inputs[Input::EmissionColor as usize] = 1;
+    inputs[Input::EmissionColor as usize] = emission;
     inputs[Input::EmissionStrength as usize] = 2;
     inputs[Input::Roughness as usize] = 3;
     Some(RenderShader {
@@ -3453,18 +3471,26 @@ pub fn cylinder_tube(world: DMat4, radius: f64, length: f64) -> (Vec<[f32; 3]>, 
             positions.push(p.as_vec3().to_array());
         }
     }
+    // A mirroring transform (negative scale) turns the winding inside out.
+    let mirrored = world.determinant() < 0.0;
     let n = CYLINDER_SEGMENTS as u32;
     let mut triangles = Vec::new();
     for k in 0..n {
         let (a0, a1) = (2 * k, 2 * k + 1);
         let (b0, b1) = (2 * ((k + 1) % n), 2 * ((k + 1) % n) + 1);
-        triangles.push([a0, b0, b1]);
-        triangles.push([a0, b1, a1]);
+        if mirrored {
+            triangles.push([a0, b1, b0]);
+            triangles.push([a0, a1, b1]);
+        } else {
+            triangles.push([a0, b0, b1]);
+            triangles.push([a0, b1, a1]);
+        }
     }
     (positions, triangles)
 }
 
-/// Cylinder lights (LP-CY, tube along local Z with dark ends) and
+/// Cylinder lights (LP-CY, tube along local Z with dark ends, glowing on
+/// its outside only) and
 /// mesh lights (LP-MS) as glowing surfaces: emission = colour × Radiance
 /// × (1 − Dissolve) (`emission_strength`, LXP-B02a), seen by camera rays
 /// only with Visible to Camera, by diffuse / glossy rays with Affect Diffuse / Specular, casting no
@@ -10347,6 +10373,8 @@ mod material_extras_tests;
 #[cfg(test)]
 mod caustics_tests;
 
+#[cfg(test)]
+mod cylinder_light_tests;
 #[cfg(test)]
 mod emission_units_tests;
 #[cfg(all(test, feature = "cycles"))]
