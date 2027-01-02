@@ -13,4 +13,4 @@
   text. Nothing new is saved and no command changes.
 - The picked file goes through the project's copy setting, as an Image Map's
   does. Its colour space stays the node's own.
-- Not hand-checked.
+- Tried in the app by Sylvain (Mac).
