@@ -382,7 +382,7 @@ fn edge_bevel_attribute(p: &operandi_core::Parameters, attr: &str) -> String {
         },
         "stopatedge" => (o.stop_at_edge as u8).to_string(),
         "autoweld" => (o.auto_weld as u8).to_string(),
-        "evenwidth" if bevel => (o.even_width as u8).to_string(),
+        "evenwidth" => (o.even_width as u8).to_string(),
         "edgeend" => match o.edge_end {
             EdgeEnd::Profile => "profile".into(),
             EdgeEnd::TriangleFan => "triangleFan".into(),

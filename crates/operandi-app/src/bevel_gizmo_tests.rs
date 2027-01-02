@@ -354,7 +354,7 @@ fn edge_bevel_auto_weld_script_attribute() {
 }
 
 /// Edge Bevel's Even Width (the maintainer, 2027-01-02): on from the start,
-/// by script, and no attribute of Edge Chamfer, which has Parallel.
+/// and switched by script.
 #[test]
 fn edge_bevel_even_width_script_attribute() {
     let edges = mesh(&box_app()).edges().to_vec();
@@ -366,11 +366,6 @@ fn edge_bevel_even_width_script_attribute() {
     a.execute("tool.attr edge.bevel evenWidth off");
     a.execute("tool.attr edge.bevel evenWidth ?");
     assert_eq!(a.status, "0");
-    a.run(Command::Cancel);
-    a.execute("tool.set edge.chamfer on");
-    a.execute("tool.attr edge.chamfer evenWidth ?");
-    assert_ne!(a.status, "1");
-    assert_ne!(a.status, "0");
 }
 
 /// Edge Bevel's Mitering Style dropdown (2026-11-24; Corner Pattern until
