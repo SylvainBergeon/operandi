@@ -113,6 +113,9 @@ pub struct EdgeBevelOptions {
     /// 2027-01-02), also where its remembered values are older than it.
     #[serde(default = "tool_starts_even")]
     pub even_width: bool,
+    /// Edge Bevel: the polygons beside the bevel keep their shading and only
+    /// the strips turn (`edge_bevel_shading.rs`). The tool alone reads it.
+    pub clean_shading: bool,
     /// Edge Chamfer: the whole chamfer stops as soon as two sliding points
     /// meet on an unselected edge, or one reaches its far end; in Mode Width
     /// each point stops by itself (CSE-01..13, `edge_chamfer_stop.rs`).
@@ -156,6 +159,7 @@ impl Default for EdgeBevelOptions {
             shape: EdgeBevelShape::Round,
             parallel: true,
             even_width: false,
+            clean_shading: false,
             stop_at_edge: true,
             auto_weld: false,
             edge_end: EdgeEnd::Profile,
@@ -493,6 +497,7 @@ fn near_bad_edges(
         material: settings.options.material.clone(),
         stack_step: settings.options.stack_step,
         even_width: settings.options.even_width,
+        clean_shading: settings.options.clean_shading,
         boundary_extend: settings.options.boundary_extend,
         ..EdgeBevelOptions::default()
     };

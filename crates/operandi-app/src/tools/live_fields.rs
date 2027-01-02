@@ -1879,6 +1879,7 @@ fn edge_bevel_form(
         mitering_style_field(p, f, round);
         even_width_field(f);
         auto_weld_field(f, "Stop the bevel where its new points meet, and join them");
+        clean_shading_field(f);
     } else {
         edge_chamfer_fields(f);
     }
@@ -2096,6 +2097,18 @@ fn even_width_field(f: &mut Form) {
             |p, on| p.edge_bevel.even_width = on,
         )
         .tip("Keep every strip as wide as the value you typed, sharp corners included; off makes strips narrower toward a sharp corner"),
+    );
+}
+
+fn clean_shading_field(f: &mut Form) {
+    f.field(
+        check(
+            "edge_bevel_clean_shading",
+            "Clean Shading",
+            |p| p.edge_bevel.clean_shading,
+            |p, on| p.edge_bevel.clean_shading = on,
+        )
+        .tip("Keep the sides shaded as they were, so flat ones look flat, and only the bevel looks round. Best as a last step: the shading is stored and doesn't follow later edits"),
     );
 }
 

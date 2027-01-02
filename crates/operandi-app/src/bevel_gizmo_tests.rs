@@ -358,8 +358,8 @@ fn edge_bevel_auto_weld_script_attribute() {
     assert_eq!(a.status, "0");
 }
 
-/// Edge Bevel's Even Width (the maintainer, 2027-01-02): on from the start,
-/// and switched by script.
+/// Edge Bevel's Even Width and Clean Shading (the maintainer, 2027-01-02):
+/// Even Width on and Clean Shading off from the start, switched by script.
 #[test]
 fn edge_bevel_even_width_script_attribute() {
     let edges = mesh(&box_app()).edges().to_vec();
@@ -371,6 +371,12 @@ fn edge_bevel_even_width_script_attribute() {
     a.execute("tool.attr edge.bevel evenWidth off");
     a.execute("tool.attr edge.bevel evenWidth ?");
     assert_eq!(a.status, "0");
+    // Clean Shading: off from the start.
+    a.execute("tool.attr edge.bevel cleanShading ?");
+    assert_eq!(a.status, "0");
+    a.execute("tool.attr edge.bevel cleanShading on");
+    a.execute("tool.attr edge.bevel cleanShading ?");
+    assert_eq!(a.status, "1");
 }
 
 /// Edge Bevel's Mitering Style dropdown (2026-11-24; Corner Pattern until

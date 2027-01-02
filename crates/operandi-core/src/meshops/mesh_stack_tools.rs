@@ -800,6 +800,7 @@ impl TypedOp for EdgeChamferOp {
                 shape: bevel_shape(self.shape.min(1))?,
                 parallel: self.parallel,
                 even_width: false,
+                clean_shading: false,
                 stop_at_edge: self.stop_at_edge,
                 auto_weld: self.auto_weld,
                 edge_end: if self.edge_end == 1 {

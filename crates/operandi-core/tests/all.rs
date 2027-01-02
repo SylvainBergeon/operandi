@@ -372,6 +372,8 @@ mod edge_bevel_cap_edges;
 mod edge_bevel_cap_point;
 #[path = "edge_bevel_chain_bends.rs"]
 mod edge_bevel_chain_bends;
+#[path = "edge_bevel_clean_shading.rs"]
+mod edge_bevel_clean_shading;
 #[path = "edge_bevel_corner_data.rs"]
 mod edge_bevel_corner_data;
 #[cfg(operandi_specs)]
