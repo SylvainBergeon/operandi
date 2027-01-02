@@ -138,7 +138,7 @@ for the keys it shares with this list (see
 | `falloff` | Point, spot, area: `inverse_square`, `linear` or `none`. |
 | `ies_path` | Photometric: the IES file's absolute path. |
 | `shadows` | Casts shadows. |
-| `shadow_colour` | Linear RGB: the color the light's shadows are tinted with, from the light's **Shadow Color**. Black is a plain shadow. Older snapshots lack it: read that as black. |
+| `shadow_colour` | Linear RGB: the color the light's shadows are tinted with, from the light's **Shadow Color**. Black is a plain shadow. Older snapshots lack it: read that as black. The row shows once your renderer lists `"shadow_color"` in [`uses`](renderers.md). |
 | `visibility` | `camera`, `diffuse`, `specular`, `reflection`, `refraction`. |
 | `light_group` | The light's own pass name, if any. |
 | `links` | Light linking, or absent: `mode` (`include` or `exclude`) and `items` (item ids). |

@@ -2557,8 +2557,16 @@ impl Operandi {
         self.light_colour_field(ui, (id, l), label, |l| l.color, LightEdit::Color);
     }
 
-    /// The light material's Shadow Color, with its key light.
+    /// The light material's Shadow Color, with its key light. Left out
+    /// unless the picked renderer says it uses it (UIC-117: Cycles doesn't
+    /// have it yet); the light keeps its value.
     fn shadow_color_row(&mut self, ui: &mut Ui, id: u64, l: &LightSettings) {
+        let Some(renderer) =
+            operandi_core::kit_render::renderer(&self.editor.scene.render.renderer)
+                .filter(|r| r.uses(operandi_core::kit_render::SHADOW_COLOR))
+        else {
+            return;
+        };
         self.probe_light_row(&Command::EditLight {
             item: id,
             edit: LightEdit::ShadowColor(l.stored.shadow_color),
@@ -2570,11 +2578,11 @@ impl Operandi {
             |l| l.stored.shadow_color,
             LightEdit::ShadowColor,
         )
-        .on_hover_text(
-            "Tints the shadows this light casts, in renderer kits that read it. \
-             Black is a plain shadow. Cycles and the viewport draw every shadow black",
-        );
-        ui.weak("Shadow Color is for renderer kits: Cycles draws shadows black");
+        .on_hover_text(format!(
+            "Tints the shadows this light casts when {} renders. Black is a plain \
+             shadow. The viewport draws every shadow black",
+            renderer.label
+        ));
     }
 
     /// A row editing one colour of light `id` (`l` its settings): `of`
