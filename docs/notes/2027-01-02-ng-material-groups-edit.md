@@ -16,4 +16,4 @@
 - Nothing new is saved and no command changes.
 - Not built: moving nodes in and out of a group (NG-218), "+" slots on a closed
   card (NG-217), groups on a Material Group's board.
-- Not hand-checked.
+- Tried in the app by Sylvain (Mac).
