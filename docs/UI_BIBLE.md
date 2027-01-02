@@ -730,6 +730,7 @@ showing its key. Nothing else.
   responding, but the row stays exactly where it is. Rows never appear,
   disappear or move as settings change. The greying updates live as the
   user changes the controlling setting. [ref]
+  Exception: a renderer kit may hide rows, see UIC-117.
 - **UIC-93** Rows are ordered so a controlling option sits **above** the
   rows it greys out [OP; matches every example seen].
 
@@ -943,6 +944,12 @@ small header row at the top holds the preset pop-ups.
   a transform's Tear Off and UV Symmetry) is shown only while the tool
   works in that kind of view, and is left out elsewhere [ref, UVT-310;
   the maintainer, 2026-12-07].
+  Exception: a renderer kit may hide its own settings and buttons with
+  `shown_by`, when one choice decides which of several groups of settings
+  count (the looks of a View menu, for example). Only the group that was
+  picked shows, and hidden settings keep their values. A row that belongs to
+  a switch near it still greys out (`enabled_by`), and so does everything
+  outside renderer kits [OP, maintainer approved 2027-01-02, #3219].
 - **UIC-118** **Several items selected:** a row edits all of them
   (UIC-56/57 apply). Where their values differ, the field shows "(mixed)"
   until it is edited [OP][Q].
