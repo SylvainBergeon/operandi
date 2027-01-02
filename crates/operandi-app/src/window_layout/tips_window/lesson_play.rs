@@ -237,7 +237,12 @@ impl Operandi {
             self.show_me_frame(ctx, &mut on);
             if on.demo.is_none() && !on.finished() {
                 let seen = Seen::of(self);
-                let done = on.lesson().steps_done(&seen);
+                let mut done = on.lesson().steps_done(&seen);
+                // A drag may only pass the goal: the last step is done once
+                // the button is up.
+                if done == on.lesson().steps.len() && ctx.input(|i| i.pointer.any_down()) {
+                    done -= 1;
+                }
                 let now = on.lesson().steps.get(done);
                 let hint = now.and_then(|s| s.hint(&seen)).map(str::to_owned);
                 if hint != on.hint {
