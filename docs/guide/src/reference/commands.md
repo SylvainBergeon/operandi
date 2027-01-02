@@ -775,6 +775,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `Transform Radial Array` | Starts Transform Radial Array: moves the selected items round a circle. Starts a tool. | `Transform Radial Array` |
 | `Transform Scatter` | Starts Transform Scatter: moves the selected items onto scattered places. Starts a tool. | `Transform Scatter` |
 | `Tube` | Starts the Tube tool. Starts a tool. | `Tube` |
+| `Tube Along Edges` | Runs the Tube tool along the selected edges: one tube per run of joined edges, closed for a loop. Starts Tube if it isn't on. Starts a tool. | `Tube Along Edges` |
 | `Twist` | Starts the Twist deform preset. Starts a tool. | `Twist` |
 | `Twist Bevel` | Starts Twist Bevel: bevel polygons out into a tube that can taper, twist and bend. Starts a tool. | `Twist Bevel` |
 | `Unwrap & Relax` | Starts Unwrap & Relax: Unwrap, then Relax the result, in one tool. Starts a tool. Also: `Unwrap and Relax`. | `Unwrap & Relax` |

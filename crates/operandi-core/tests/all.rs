@@ -1806,6 +1806,8 @@ mod transformed_component_tools;
 mod tree_list_commands;
 #[path = "tree_select_keeps_tool.rs"]
 mod tree_select_keeps_tool;
+#[path = "tube_edges.rs"]
+mod tube_edges;
 #[path = "tube_profile.rs"]
 mod tube_profile;
 #[cfg(operandi_specs)]
