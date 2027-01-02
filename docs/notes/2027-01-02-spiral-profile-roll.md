@@ -18,4 +18,4 @@
 - Curve Sweep (round tubes) still rolls: not asked for.
 - Tests: `tests/spiral_step.rs` (`a_profile_along_a_spiral_does_not_roll_over`,
   `a_tube_round_a_spiral_does_not_twist`), `outward.rs`.
-  Not hand-checked.
+  Looked at in the real app on Linux: an 8-turn thread before and after.
