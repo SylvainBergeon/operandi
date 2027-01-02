@@ -314,6 +314,8 @@ mod curve_generator;
 mod curve_in_mesh_tools_1868;
 #[path = "curve_point_delete.rs"]
 mod curve_point_delete;
+#[path = "curve_render.rs"]
+mod curve_render;
 #[path = "cycles_outputs.rs"]
 mod cycles_outputs;
 #[path = "cylinder_quad_grid.rs"]
@@ -1677,6 +1679,8 @@ mod spike_numeric;
 #[cfg(operandi_specs)]
 #[path = "spikey_clean_spec.rs"]
 mod spikey_clean_spec;
+#[path = "spiral_step.rs"]
+mod spiral_step;
 #[path = "splat_deformers.rs"]
 mod splat_deformers;
 #[path = "splat_items.rs"]
