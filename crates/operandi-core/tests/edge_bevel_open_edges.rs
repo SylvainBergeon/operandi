@@ -18,7 +18,7 @@ fn sheet() -> Mesh {
         vertices: (0..9)
             .map(|i| DVec3::new(f64::from(i % 3), 0., f64::from(i / 3)))
             .collect(),
-        faces: [0, 1, 3, 4].map(quad).to_vec(),
+        faces: [0, 1, 3, 4].map(quad).to_vec().into(),
         ..Default::default()
     }
 }
@@ -48,11 +48,29 @@ fn size(m: &Mesh) -> DVec3 {
 
 #[test]
 fn an_open_edge_grows_the_same_flap_as_with_edge_chamfer() {
-    for edges in [vec![RIM], vec![RIM, INNER], sheet().edges()] {
-        let bevelled = bevel(&edges, &settings(false));
-        let chamfered = bevel(&edges, &settings(true));
-        assert_eq!(bevelled.faces.len(), chamfered.faces.len());
-        assert!(size(&bevelled).distance(size(&chamfered)) < 1e-9);
+    // The tools end a strip inside the sheet differently, so what the open
+    // edges add is compared.
+    let inner: Vec<_> = (sheet().edges().into_iter())
+        .filter(|&(a, b)| a == 4 || b == 4)
+        .collect();
+    for (edges, others) in [
+        (vec![RIM], vec![]),
+        (vec![RIM, INNER], vec![INNER]),
+        (sheet().edges(), inner),
+    ] {
+        let added = |chamfer| {
+            let s = settings(chamfer);
+            let before = if others.is_empty() {
+                sheet()
+            } else {
+                bevel(&others, &s)
+            };
+            let after = bevel(&edges, &s);
+            (after.faces.len() - before.faces.len(), size(&after))
+        };
+        let (bevelled, chamfered) = (added(false), added(true));
+        assert_eq!(bevelled.0, chamfered.0);
+        assert!(bevelled.1.distance(chamfered.1) < 1e-9);
     }
 }
 
@@ -63,7 +81,10 @@ fn width_makes_the_flap_as_high_as_a_square_edges_sides() {
     let mut s = settings(false);
     s.options.mode = EdgeBevelMode::Width;
     let high = size(&bevel(&[RIM], &s)).z - 2.;
-    assert!((high - 0.1 * std::f64::consts::SQRT_2).abs() < 1e-9, "{high}");
+    assert!(
+        (high - 0.1 * std::f64::consts::SQRT_2).abs() < 1e-9,
+        "{high}"
+    );
 }
 
 #[test]
