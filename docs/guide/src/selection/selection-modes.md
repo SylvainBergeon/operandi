@@ -73,7 +73,9 @@ To switch modes with the space bar, put **Select Next Mode** on **Space** in
 - **Shift+Space** drops the tool first too. Press it again to switch to
   **Items** and back.
 - Holding **Space** still opens the
-  [Dynamic Toolbox](../interface/form-editor.md#dynamic-toolbox).
+  [Dynamic Toolbox](../interface/form-editor.md#dynamic-toolbox), and holding
+  **Q** still pauses the tool: holds are
+  [keys of their own](../interface/input-map.md#tap-and-hold).
 
 **Select Next Mode** drops a tool first on any key you give it.
 
