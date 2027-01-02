@@ -788,7 +788,7 @@ give the same result from the same values.
   with its interface inputs and outputs (Sylvain, 2026-12-13, Q32); imported
   node graphs open as groups. A group input's own value is the interface
   input's value.
-  - **NG-311g** **A Material Group's board on the shared level** (plan
+  - **NG-311h** **A Material Group's board on the shared level** (plan
     3.6, #2548 step 1; Jason's OK on the plan, 2027-01-02). It has the
     rig's look, the navigation preset, Fit All, Fit Selected and the zoom.
     Its boxes keep their size, and its value cells start after the box's
