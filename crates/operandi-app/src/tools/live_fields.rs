@@ -678,6 +678,12 @@ fn greyed_check(key: &str, label: &str, on: bool, why: &str) -> tf::Field<Parame
     tf::check(key, label, move |_| on, |_, _| {}).enabled_if(false, why)
 }
 
+/// The names a Material Name field lists: every material in the scene, as
+/// Set Material does (#3236).
+pub(crate) fn scene_materials(app: &Operandi) -> Vec<String> {
+    app.editor.scene.material_names()
+}
+
 /// Polygon Bevel: Shift, Inset, their ranges, and which edges move.
 fn bevel_offset_fields(p: &Parameters, f: &mut Form, profile: bool) {
     f.field(dist("shift", "Shift", |p| p.shift, |p, v| p.shift = v))
@@ -723,6 +729,7 @@ fn bevel_material_fields(p: &Parameters, f: &mut Form) {
             |p: &Parameters| p.bevel.material.clone(),
             |p, t| p.bevel.material = t,
         )
+        .names_in_use(scene_materials)
         .enabled_if(p.bevel.use_material, "Turn on Use Material first"),
     );
 }
@@ -892,6 +899,7 @@ pub(crate) fn vertex_material_fields(p: &Parameters, f: &mut Form) {
             |p: &Parameters| p.vertex_material.clone(),
             |p, t| p.vertex_material = t,
         )
+        .names_in_use(scene_materials)
         .enabled_if(p.vertex_use_material, "Turn on Use Material first"),
     );
 }
@@ -2168,6 +2176,7 @@ fn edge_bevel_material_fields(p: &Parameters, f: &mut Form) {
             |p: &Parameters| p.edge_bevel.material.clone(),
             |p, t| p.edge_bevel.material = t,
         )
+        .names_in_use(scene_materials)
         .enabled_if(p.edge_bevel.use_material, "Turn on Use Material first"),
     );
 }
