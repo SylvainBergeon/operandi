@@ -360,7 +360,7 @@ pub use detriangulate::{DetriangulateOptions, DetriangulatePreset};
 pub use edge_bevel::{
     CornerPattern, EdgeBevelMode, EdgeBevelOptions, EdgeBevelPreset, EdgeBevelResult,
     EdgeBevelSettings, EdgeBevelShape, EdgeBevelToolPreset, EdgeChamferToolPreset, EdgeEnd,
-    edge_bevel_geometry, edge_bevel_with,
+    edge_bevel_geometry, edge_bevel_tool, edge_bevel_with,
 };
 pub use edge_commands::{
     EdgeCommand, SUBDIVIDE_PERCENT, edge_bridge, edge_bridge_geometry, edge_command_geometry,

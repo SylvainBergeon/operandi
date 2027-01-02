@@ -402,6 +402,8 @@ mod edge_bevel_miter_cap;
 mod edge_bevel_miter_ring;
 #[path = "edge_bevel_normal_map.rs"]
 mod edge_bevel_normal_map;
+#[path = "edge_bevel_open_edges.rs"]
+mod edge_bevel_open_edges;
 #[path = "edge_bevel_options.rs"]
 mod edge_bevel_options;
 #[path = "edge_bevel_packed_points.rs"]

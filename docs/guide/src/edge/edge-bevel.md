@@ -49,7 +49,7 @@
 | **Stop At Edge** | Edge Chamfer: the whole chamfer stops growing where the first of its new points meet on an edge between them, or where one reaches the end of its edge. A tight spot holds back every edge you selected; the **Offset** you typed stays as it is. In **Width** mode each point stops by itself. Off: points moving toward each other cross. | — |
 | **Auto Weld** | Edge Bevel: the whole bevel stops growing where its new points first meet, or where one reaches the end of its edge, and the points that met become one. Bevel all the edges of a cube this way and each side closes to a single point. The **Inset** you typed stays as it is. Small rounds that close on the way don't stop the rest. Off: an **Inset** that passes the end of an edge is refused, and sides moving toward each other cross. Edge Chamfer: merges new points that land on another point; points that meet where the chamfer stops always merge. | Off |
 | **Edge End** | Edge Chamfer. **Profile**: an inner end keeps its point. **Triangle Fan**: it slides along the edge beyond and closes with triangles. | Profile |
-| **Boundary Extend** | Edge Chamfer: a selected open edge (one with a polygon on one side only) has no corner to cut, so it grows a strip of new polygons instead, in line with its polygon and as wide as the **Offset** (a little narrower in **Width** mode). **Segments** sets its rows; **Square** makes one row. Strips that meet at a corner join up. Off: open edges are left as they are. | On |
+| **Boundary Extend** | A selected open edge (one with a polygon on one side only) has no corner to cut, so it grows a strip of new polygons instead, in line with its polygon and as wide as the **Inset** or **Offset** (in **Width** mode, as wide as the sides of a square corner's bevel). **Segments** sets its rows; **Square** makes one row. Strips that meet at a corner join up. Off: open edges are left as they are. | On |
 | **Use Material**, **Material Name** | Gives the new polygons a material. Type a name, or click **▾** to pick one of the scene's materials. Off: they take the material of the polygons beside the edge. With **Segments** 1, a new cylinder's rim takes the material of its cap; with more, half of the rows take each side's. Where three edges meet, each piece of the corner takes the material of the polygon nearest to it (Edge Chamfer with **Segments** 2 or 3, Edge Bevel with 2 or 4). | Off |
 
 The greyed rows (**Sharp**, **Coplanar** and the others below them) aren't available yet.
@@ -67,7 +67,7 @@ The greyed rows (**Sharp**, **Coplanar** and the others below them) aren't avail
 - If a large flat side looks smeared after a bevel with **Segments** 2 or more, run **Recalculate Vertex Normals**: it makes the flat side shade flat again and keeps the bevel smooth.
 - The new polygons fill the space the two faces give up in the UV map. Where the edge is a UV seam, they stay joined to one of the faces and run a little past it, which can cover a neighbouring island if they are packed tight.
 
-- To make an open sheet or shell bigger, select its open edges and use Edge Chamfer: with **Boundary Extend** on, each one grows in line with its polygon and the corners stay joined. Edge Bevel can't work on open edges.
+- To make an open sheet or shell bigger, select its open edges and use Edge Bevel: with **Boundary Extend** on, each one grows in line with its polygon and the corners stay joined. An Edge Bevel step in the Mesh Stack can't work on open edges yet; an Edge Chamfer step can.
 
 ## Related
 
