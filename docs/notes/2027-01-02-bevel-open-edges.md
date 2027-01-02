@@ -11,8 +11,5 @@
   `edge_bevel_with` still refuses open edges, so Mesh Stack steps and Poly
   Haul are unchanged.
 - Open question: `docs/questions/edge-bevel-open-edges.md`.
-
-## GUI checklist
-
-- Plane, delete nothing, select its border, Edge Bevel, Inset 0.1: a strip
+- To try by hand: on a plane, select the border, Edge Bevel, Inset 0.1: a strip
   grows all round with joined corners. Untick Boundary Extend: it goes.
