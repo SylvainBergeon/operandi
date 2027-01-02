@@ -244,7 +244,7 @@ impl<P> Field<P> {
         }
     }
 
-    fn parse_number(&self, app: &Operandi, text: &str) -> Result<f64> {
+    pub(crate) fn parse_number(&self, app: &Operandi, text: &str) -> Result<f64> {
         let quantity = if crate::live_fields::scale_factor_field(app, &self.row.key) {
             Quantity::ScaleFactor
         } else {
