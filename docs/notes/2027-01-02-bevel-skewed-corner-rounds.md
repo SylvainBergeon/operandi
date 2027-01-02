@@ -13,6 +13,7 @@
   `rounds_at_a_slanted_corner_are_the_measured_ones`,
   `a_wall_leaning_a_little_changes_the_corner_a_little`
   (`tests/edge_bevel_smooth_corner.rs`). Also changes the Mesh Stack's Edge
-  Bevel step, so saved scenes with such corners look different. Edge Chamfer
-  and corners of two strips are as before. A picked profile is as before
+  Bevel step, so saved scenes with such corners look different. Edge Chamfer,
+  corners of two strips and corners where a side point slides along an
+  unselected edge are as before. A picked profile is as before
   (EBK-Q06). Not hand-checked.
