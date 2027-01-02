@@ -138,8 +138,9 @@ and `ground_albedo`. With all environments hidden, `environment` is `null`.
 
 Call `operandi.scene_snapshot()` in Python or run `operandi.scene.snapshot`.
 `lights` lists every light that renders. Each light gives its `kind`,
-`world` rows (it shines down its local −Z), `intensity` (already dimmed by
-Dissolve), `color`, `shadows`, `visible_to_camera` and its raw sizes and
+`world` rows (it shines down its local −Z), `intensity` (Dissolve and
+the light material's opacity already applied; 0 with the light material's
+Enable off), `color`, `shadows`, `visible_to_camera` and its raw sizes and
 angles (`radius`, `width`, `height`, `length`, `spread_angle`,
 `cone_angle`, `soft_edge` in degrees, `ellipse`).
 
@@ -152,6 +153,7 @@ says about the light, under the same names and with the same values:
 | `dissolve` | How much Dissolve dims it (0..1). |
 | `size`, `shape` | Area and portal: `[width, height]` in metres with the item's scale applied, and `rectangle` or `ellipse`. |
 | `falloff` | Point, spot, area: `inverse_square`, `linear` or `none`. |
+| `shadow_color` | Linear RGB: the color the light's shadows are tinted with. Black is a plain shadow. A render snapshot calls it `shadow_colour`. |
 | `visibility` | `camera`, `diffuse`, `specular`, `reflection`, `refraction`. |
 | `light_group` | The light's own pass name (LPE Label), if it has one. |
 | `links` | Light linking, if it is on: `mode` (`include` or `exclude`) and `items` (item IDs). |

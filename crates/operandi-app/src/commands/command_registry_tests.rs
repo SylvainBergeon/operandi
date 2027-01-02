@@ -294,12 +294,17 @@ fn every_parser_name_is_in_the_registry() {
     names.extend(input::NAV_LOCK_HIDE_ACTIONS.iter().map(|c| c.to_string()));
     // The Input Map: every action is a command, except the Image Viewer's
     // keys, which only that window handles, and the Mini Properties key,
-    // which the app runs as `attr.formPopover` at the pointer (UIC-66).
+    // which the app runs as `attr.formPopover` at the pointer (UIC-66), and
+    // the rows that are only something a held key does (hold_keys.rs).
     names.extend(
         input::ACTIONS
             .iter()
             .map(|(a, _)| a.to_string())
-            .filter(|a| !a.starts_with("Image Viewer:") && a != mini_properties::ACTION),
+            .filter(|a| {
+                !a.starts_with("Image Viewer:")
+                    && a != mini_properties::ACTION
+                    && !crate::input_devices::hold_keys::hold_only(a)
+            }),
     );
     // Extra keys run commands too.
     names.extend(
@@ -941,6 +946,7 @@ fn light_rows_through_commands_match_direct_edits() {
         ("light.spot", LightEdit::Shadow(ShadowType::None)),
         ("light.spot", LightEdit::VisibleToCamera(false)),
         ("light.spot", LightEdit::Color([0.2, 0.4, 0.6])),
+        ("light.spot", LightEdit::ShadowColor([0.1, 0.0, 0.3])),
         ("light.spot", LightEdit::AffectDiffuse(0.5)),
         ("light.spot", LightEdit::AffectSpecular(0.25)),
         ("light.spot", LightEdit::Radius(0.2)),

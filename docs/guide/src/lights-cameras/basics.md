@@ -70,7 +70,7 @@ The strength is called **Radiant Exitance**, **Radiant Intensity** or
 | **Point Light** | A bare bulb |
 | **Cylinder Light** | A glowing tube |
 | **Dome Light** | Even light from all around |
-| **Mesh Light** | A mesh that glows |
+| **Mesh Light** | A mesh that glows. A closed shape glows outward, a flat one on both sides. |
 | **Photometric Light** | A real lamp, from its IES file |
 | **Portal** | Not a light. Put it in a window to help the sky light a room. |
 
@@ -78,6 +78,16 @@ The strength is called **Radiant Exitance**, **Radiant Intensity** or
 
 Make the light bigger: **Width** and **Height** on an area light, **Radius** on a
 point or spot light. For a directional light, raise **Spread Angle**.
+
+## Tint the shadows
+
+Some renderer kits can tint a light's shadows. Pick one as the **Renderer** on
+the **Render** item, and the light's **Properties** get a **Shadow Color** under
+**Light Material**. Black gives a plain shadow. Each light has its own, and you
+can key it like **Affect Diffuse**.
+
+With Cycles, or a kit that doesn't use it, the row isn't there. The light keeps
+its color for when you switch back. The 3D view draws every shadow black.
 
 ## Aim a light
 

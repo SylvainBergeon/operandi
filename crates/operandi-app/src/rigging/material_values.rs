@@ -15,7 +15,7 @@ use crate::theme;
 use crate::*;
 use operandi_core::nodes::graph_layer_edit::{Gesture, GraphEdit};
 use operandi_core::nodes::graph_model::{Direction, Node, NodeRole, PortRef, PortType};
-use operandi_core::nodes::mtlx_graph::{GraphLevel, OwnValue};
+use operandi_core::nodes::mtlx_graph::{GROUP, GraphLevel, OwnValue};
 use operandi_core::shader_tree::ShaderTreeEdit;
 
 /// How much a number and a whole number move per point dragged.
@@ -44,6 +44,8 @@ pub(super) enum ValueEdit {
         on: bool,
         every: bool,
     },
+    /// Ask for a picture.
+    Browse,
 }
 
 pub(super) type Edits = Vec<(PortRef, ValueEdit)>;
@@ -198,6 +200,12 @@ fn panel_row(
                 push(edit, input);
             }
         });
+        if own.file {
+            // The field's button, on the row under it (UIC-116).
+            let browse = crate::option_row::button(ui, "Browse…")
+                .on_hover_text("Pick a picture file for this input");
+            push(browse.clicked().then_some(ValueEdit::Browse), input);
+        }
         if colour.is_some() {
             return;
         }
@@ -239,7 +247,10 @@ pub(super) fn panel(
     held: Option<&PortRef>,
     edits: &mut Edits,
 ) {
-    ui.strong(&n.label);
+    // A group's name is its heading, a button to rename it.
+    if n.kind != GROUP {
+        ui.strong(&n.label);
+    }
     if let Some(detail) = &n.detail {
         ui.weak(detail);
     }
@@ -302,6 +313,7 @@ impl Operandi {
                 }
                 ValueEdit::SlideEnd(cancel) => self.material_drag_end(cancel),
                 ValueEdit::Split { on, every } => self.material_split(level, &input, on, every),
+                ValueEdit::Browse => self.material_browse(level, &input),
             }
         }
     }
@@ -360,6 +372,7 @@ impl Operandi {
             }
             // No node input lists its choices yet.
             CellEdit::Picked(_) => {}
+            CellEdit::Browse => self.material_browse(level, input),
             CellEdit::Drag {
                 dx,
                 started,
