@@ -79,6 +79,15 @@ The strength is called **Radiant Exitance**, **Radiant Intensity** or
 Make the light bigger: **Width** and **Height** on an area light, **Radius** on a
 point or spot light. For a directional light, raise **Spread Angle**.
 
+## Tint the shadows
+
+In the light's **Properties**, under **Light Material**, set **Shadow Color**.
+Black gives a plain shadow. Each light has its own, and you can key it like
+**Affect Diffuse**.
+
+A renderer kit has to read **Shadow Color** for it to show. Cycles and the 3D
+view draw every shadow black.
+
 ## Aim a light
 
 Click **Perspective** at the top of the view, open **Light** and pick yours. You
