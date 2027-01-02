@@ -491,7 +491,7 @@ fn options_are_kept_between_uses_and_drop_undo_cancel_and_save_agree() {
     e.dispatch(Command::Activate(Tool::EdgeBevel)).unwrap();
     assert_eq!(
         e.session.live.as_ref().unwrap().params.edge_bevel,
-        EdgeBevelOptions::default()
+        EdgeBevelPreset::default().options
     );
 }
 
