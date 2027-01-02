@@ -8,6 +8,7 @@
 //! the CPU. The C++ side lives in `cycles/` and is reached through a small C
 //! interface, so this crate only deals in plain arrays.
 use glam::{DMat4, DVec3};
+use light_glow::GlowSide;
 use operandi_core::Result;
 pub use overlaps::separate_overlaps;
 
@@ -17,6 +18,7 @@ pub mod dicing;
 pub mod gi_rows;
 pub mod kit_outputs;
 pub mod kit_renderer;
+mod light_glow;
 pub mod live;
 pub mod live_snapshots;
 pub mod motion_samples;
@@ -3367,8 +3369,9 @@ pub fn mesh_light_prototypes(scene: &Scene) -> BTreeSet<u64> {
         .collect()
 }
 
-/// The emission-only surface a cylinder or mesh light renders with.
-fn emitter_shader(light: &LightSettings) -> Option<RenderShader> {
+/// The emission-only surface a cylinder or mesh light renders with, glowing
+/// on the sides `glow` says.
+fn emitter_shader(light: &LightSettings, glow: GlowSide) -> Option<RenderShader> {
     let strength =
         emission_strength(light.intensity) * material_factor(light) * (1.0 - light.dissolve);
     let diffuse = light.affect_diffuse > 0.0;
@@ -3392,24 +3395,7 @@ fn emitter_shader(light: &LightSettings) -> Option<RenderShader> {
         constant([strength; 3]),
         constant([1.0; 3]),
     ];
-    let mut emission = 1;
-    if light.kind == LightKind::Cylinder {
-        // Only the tube's outside glows. Its near wall casts no shadow, so a
-        // glowing inside of the far wall would light the scene a second time.
-        ops.push(ShaderOp {
-            op: ShaderOp::GEOMETRY,
-            mode: operandi_core::shader_eval::GeometryInput::BackFacing.code(),
-            ..BLANK_OP
-        });
-        ops.push(ShaderOp {
-            op: ShaderOp::MIX,
-            a: 1,
-            b: 0,
-            fac: 4,
-            ..BLANK_OP
-        });
-        emission = 5;
-    }
+    let emission = glow.mask(&mut ops, 1, 0);
     let mut inputs = [-1; Input::COUNT];
     inputs[Input::BaseColor as usize] = 0;
     inputs[Input::SpecularIorLevel as usize] = 0;
@@ -3493,8 +3479,8 @@ pub fn cylinder_tube(world: DMat4, radius: f64, length: f64) -> (Vec<[f32; 3]>, 
 }
 
 /// Cylinder lights (LP-CY, tube along local Z with dark ends, glowing on
-/// its outside only) and
-/// mesh lights (LP-MS) as glowing surfaces: emission = colour × Radiance
+/// its outside only) and mesh lights (LP-MS, a closed mesh on its outside
+/// only: `light_glow`) as glowing surfaces: emission = colour × Radiance
 /// × (1 − Dissolve) (`emission_strength`, LXP-B02a), seen by camera rays
 /// only with Visible to Camera, by diffuse / glossy rays with Affect Diffuse / Specular, casting no
 /// shadows. Falloff is ignored as for every light (LPROP-Q17).
@@ -3509,7 +3495,7 @@ pub fn light_meshes(scene: &Scene, render_level: bool) -> Result<Vec<RenderMesh>
         if !light.renders(scene.shows(item)) {
             continue;
         }
-        let Some(shader) = emitter_shader(light) else {
+        let Some(shader) = emitter_shader(light, GlowSide::Front) else {
             continue;
         };
         match light.kind {
@@ -3568,7 +3554,11 @@ pub fn light_meshes(scene: &Scene, render_level: bool) -> Result<Vec<RenderMesh>
                     }
                     Some(scene.world_matrix(item.id)? * proto_world.inverse())
                 };
-                for mut mesh in scene_meshes_of(&only, render_level, false, None, None, None)? {
+                let meshes = scene_meshes_of(&only, render_level, false, None, None, None)?;
+                let Some(shader) = emitter_shader(light, GlowSide::outside(&meshes)) else {
+                    continue;
+                };
+                for mut mesh in meshes {
                     if let Some(m) = move_to {
                         let placed = mesh.transform.map_or(DMat4::IDENTITY, rows_matrix);
                         mesh.transform = Some(transform_rows(m * placed));

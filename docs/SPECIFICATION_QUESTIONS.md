@@ -2695,7 +2695,8 @@ Linking (LP-30..32) is **not built**: Operandi has no item groups yet
   tool panel.
 - **LPROP-Q18 Mesh light.** Any mesh light that renders hides its
   prototype from the render (it's still drawn in the viewport); the
-  prototype's own materials are replaced by the glow. Use Prototype
+  prototype's own materials are replaced by the glow. A closed prototype
+  glows on its outside, an open one on both sides (#3247). Use Prototype
   Transform off places the prototype's shape by the light's transform. The
   prototype renders at its render subdivision level.
 
