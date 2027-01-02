@@ -1628,7 +1628,8 @@ struct StripShape {
     profile_in_ends: bool,
     /// Edge Bevel: a picked profile's points across the strip (PR-21).
     shaped: Option<Vec<DVec2>>,
-    /// Edge Chamfer: the same, as `edge_chamfer_profile::laid` gives them.
+    /// Edge Chamfer, and Edge Bevel on a flat wall: the same, as
+    /// `edge_chamfer_profile::laid` gives them.
     laid: Option<Vec<DVec2>>,
 }
 
@@ -1688,6 +1689,8 @@ impl<'a> Strips<'a> {
         // sets the rows (Edge Bevel: its own points at Segments 1).
         let (shaped, laid) = if chamfer {
             (None, edge_chamfer_profile::laid(options))
+        } else if let Some(laid) = edge_chamfer_profile::on_flat_wall(mesh, selected, options) {
+            (None, Some(laid))
         } else {
             let shaped = crate::edge_bevel::strip_profile(&options.profile, settings.rows);
             (shaped, None)
@@ -1813,7 +1816,7 @@ impl<'a> Strips<'a> {
     fn mean_factor(&self, v: u32) -> f64 {
         self.at_point.get(&v).map_or(1., |&(sum, n)| sum / n)
     }
-    /// Edge Chamfer: the rows of a picked profile between the side points
+    /// Edge Chamfer, and Edge Bevel on a flat wall: the rows of a picked profile between the side points
     /// `a` (on the polygon that runs along the edge from its lower point)
     /// and `b` at the strip's end at `v`.
     fn profile_rows(
@@ -4230,7 +4233,7 @@ fn copied_polygons(
     strips: &[(u32, u32, usize, usize)],
     pieces: &[Piece],
 ) -> Vec<Option<usize>> {
-    // Neither a Mesh Stack step nor Edge Chamfer with a profile was.
+    // Neither a Mesh Stack step nor a profile standing on its strip was.
     if facts.settings.options.stack_step || facts.shape.laid.is_some() {
         return Vec::new();
     }
