@@ -112,4 +112,5 @@ These are in **Tool Properties** while Bevel is active. Distances use your
   around the view.
 - [Interface](../interface/window.md): where **Tool Properties** and the
   **Toolbox** are.
-- Edge Bevel, Vertex Bevel and Twist Bevel (pages not written yet).
+- [Edge Bevel](../edge/edge-bevel.md), [Vertex Bevel](../vertex/vertex-bevel.md)
+  and [Twist Bevel](../polygon/twist-bevel.md): bevels for other parts of a mesh.
