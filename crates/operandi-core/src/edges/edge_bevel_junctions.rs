@@ -1851,12 +1851,12 @@ impl<'a> Strips<'a> {
             |a, b| self.face_of[&(a, b)],
         )
     }
-    /// How many selected edges meet at `v`.
+    /// How many selected edges meet at `v`. Asked at every strip's ends, so
+    /// it reads the count made once in [`Strips::new`].
     fn strips_at(&self, v: u32) -> usize {
-        self.selected
-            .iter()
-            .filter(|&&(a, b)| a == v || b == v)
-            .count()
+        self.at_point
+            .get(&v)
+            .map_or(0, |&(_, count)| count as usize)
     }
     /// The selected edge sharing a polygon corner with unselected (v, s).
     fn partner(&self, v: u32, s: u32) -> Option<u32> {
