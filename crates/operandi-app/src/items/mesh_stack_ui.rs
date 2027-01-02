@@ -2399,6 +2399,11 @@ impl Operandi {
             } else {
                 Vec::new()
             };
+        let materials = if def.fields().iter().any(|f| names_a_material(&f.key)) {
+            self.editor.scene.material_names()
+        } else {
+            Vec::new()
+        };
         FieldLists {
             meshes,
             any_items,
@@ -2406,6 +2411,7 @@ impl Operandi {
             font_names,
             layers,
             bottom_up: merges,
+            materials,
         }
     }
 
@@ -2637,6 +2643,8 @@ pub(crate) struct FieldLists {
     pub(crate) layers: Vec<(String, String)>,
     /// The linked items read from the bottom up, as Merge Meshes' (MMS-14).
     bottom_up: bool,
+    /// The scene's materials, for a step that names one (#3236).
+    materials: Vec<String>,
 }
 
 /// A field drawn as a number row (a count, a distance, an angle, a
@@ -2717,6 +2725,39 @@ pub(crate) fn strip_rows(
     (changes, dragged)
 }
 
+/// The keys of the steps' fields that hold one material's name.
+pub(crate) const MATERIAL_KEYS: [&str; 6] = [
+    "conductorMaterial",
+    "matName",
+    "material",
+    "materialName",
+    "materialTag",
+    "tieMaterial",
+];
+
+/// Whether a step's field `key` names a material, so its row lists the
+/// scene's.
+fn names_a_material(key: &str) -> bool {
+    MATERIAL_KEYS.contains(&key)
+}
+
+/// A step's material name: typed, or picked from the scene's `materials`.
+fn material_row(
+    ui: &mut Ui,
+    row: &FieldRow,
+    materials: &[String],
+    changes: &mut serde_json::Map<String, serde_json::Value>,
+) -> egui::Response {
+    let mut name = row.value.as_str().unwrap_or_default().to_string();
+    let default = row.default.as_str().unwrap_or_default();
+    let names = materials.to_vec();
+    let r = crate::form::rows::text_pick_d(ui, row.label, &mut name, default, names, row.tip);
+    if r.changed() {
+        changes.insert(row.key.into(), name.into());
+    }
+    r
+}
+
 /// One row of an op's form, drawn by its field kind.
 fn op_field_row(
     ui: &mut Ui,
@@ -2727,6 +2768,9 @@ fn op_field_row(
     open_editor: &mut Option<(String, String)>,
 ) -> egui::Response {
     match kind {
+        FieldKind::Text if names_a_material(row.key) => {
+            material_row(ui, row, &lists.materials, changes)
+        }
         FieldKind::Check
         | FieldKind::Choice(_)
         | FieldKind::Count { .. }
@@ -2839,6 +2883,7 @@ fn linked_field_row(
         font_names,
         layers,
         bottom_up,
+        materials: _,
     } = lists;
     match kind {
         // #160: a preview of the document and the
